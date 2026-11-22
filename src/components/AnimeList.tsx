@@ -6,6 +6,9 @@
  * grid that merges instant in-memory matches with debounced AniList results —
  * adding any of them to your list imports it behind the scenes, so there's no
  * separate "add to database" step.
+ *
+ * The browse genre and page live in the URL (`?genre=`, `?page=`) so Back
+ * from a title restores the page the viewer left (#51) rather than page 1.
  */
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -20,6 +23,8 @@ import { Pagination } from "./ui/Pagination";
 import { groupAnimeByFranchise } from "../utils/franchise";
 import { splitGenres } from "../utils/anime";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
+import { useUrlPage } from "../hooks/useUrlPage";
+import { useUrlParam } from "../hooks/useUrlParam";
 import { searchAnimeFromAniList } from "../api/animeSearch";
 
 // #region Types
@@ -61,8 +66,6 @@ const matchesText = (anime: Anime, query: string): boolean =>
 export const AnimeList = () => {
   const { user, initializing } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeGenre, setActiveGenre] = useState(ALL_GENRES);
-  const [pageNumber, setPageNumber] = useState(0);
 
   const trimmedQuery = searchQuery.trim();
   const isSearching = trimmedQuery.length > 0;
@@ -100,6 +103,14 @@ export const AnimeList = () => {
     return [ALL_GENRES, ...[...genres].sort((a, b) => a.localeCompare(b))];
   }, [data]);
 
+  // A `?genre=` that no longer matches any anime (a stale link) falls back
+  // to All rather than rendering an empty, unescapable filter.
+  const [activeGenre, setActiveGenre] = useUrlParam(
+    "genre",
+    ALL_GENRES,
+    (genre): genre is string => genreFilters.includes(genre)
+  );
+
   // Every local anime grouped into franchises, independent of the current
   // search/genre filters — reused as a lookup by both browse pagination and
   // the search-result grouping below, instead of regrouping on every match.
@@ -117,9 +128,11 @@ export const AnimeList = () => {
   }, [data]);
 
   // Browse state (empty query): local anime grouped into franchises.
+  // `undefined` while loading or searching (search mode has no pages), so
+  // useUrlPage keeps the browse `?page=` intact for when the box is cleared.
   const franchiseGroups = useMemo(() => {
-    if (isSearching) return [];
-    const filtered = (data ?? []).filter(
+    if (isSearching || !data) return undefined;
+    const filtered = data.filter(
       (anime) =>
         activeGenre === ALL_GENRES ||
         splitGenres(anime.genres).includes(activeGenre)
@@ -205,38 +218,14 @@ export const AnimeList = () => {
   const showSignInHint =
     !initializing && !user && isSearching && shouldSearchRemote;
 
-  // Browse pagination
-  const totalFranchises = franchiseGroups.length;
-  const startIndex = pageNumber * ITEMS_PER_PAGE;
-  const paginatedGroups = franchiseGroups.slice(
-    startIndex,
-    startIndex + ITEMS_PER_PAGE
-  );
-  const hasMore = startIndex + ITEMS_PER_PAGE < totalFranchises;
-  const totalPages = Math.ceil(totalFranchises / ITEMS_PER_PAGE);
-
-  // The genre filter resets pageNumber itself (handleGenreChange below), but
-  // `data` can also shrink out from under an unchanged pageNumber via a
-  // background refetch of the ["anime"] query — same class of issue
-  // EntryList/CommunityEntriesSection guard against for their own lists.
-  // Guarded on `totalPages > 0` so an empty catalog (totalPages === 0)
-  // doesn't clamp pageNumber to -1.
-  if (totalPages > 0 && pageNumber > totalPages - 1) {
-    setPageNumber(totalPages - 1);
-  }
-
-  const handleGenreChange = (genre: string) => {
-    setActiveGenre(genre);
-    setPageNumber(0);
-  };
-
-  const handlePrevPage = () => {
-    if (pageNumber > 0) setPageNumber(pageNumber - 1);
-  };
-
-  const handleNextPage = () => {
-    if (hasMore) setPageNumber(pageNumber + 1);
-  };
+  const totalFranchises = franchiseGroups?.length ?? 0;
+  const {
+    pageNumber,
+    pageCount,
+    pageItems: paginatedGroups,
+    goPrev,
+    goNext,
+  } = useUrlPage(franchiseGroups, ITEMS_PER_PAGE);
   // #endregion Component Logic
 
   // #region Render
@@ -279,7 +268,7 @@ export const AnimeList = () => {
               <button
                 key={genre}
                 type="button"
-                onClick={() => handleGenreChange(genre)}
+                onClick={() => setActiveGenre(genre)}
                 className={`shrink-0 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 cursor-pointer ${
                   activeGenre === genre
                     ? "bg-zinc-800 text-zinc-100"
@@ -311,9 +300,9 @@ export const AnimeList = () => {
             {!isSearching && (
               <Pagination
                 pageNumber={pageNumber}
-                pageCount={totalPages}
-                onPrevPage={handlePrevPage}
-                onNextPage={handleNextPage}
+                pageCount={pageCount}
+                onPrevPage={goPrev}
+                onNextPage={goNext}
                 label="Top pagination"
               />
             )}
@@ -337,9 +326,9 @@ export const AnimeList = () => {
 
             <Pagination
               pageNumber={pageNumber}
-              pageCount={totalPages}
-              onPrevPage={handlePrevPage}
-              onNextPage={handleNextPage}
+              pageCount={pageCount}
+              onPrevPage={goPrev}
+              onNextPage={goNext}
               className="mt-8"
             />
           </>

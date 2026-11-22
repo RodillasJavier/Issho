@@ -40,9 +40,17 @@ export const testAuth = (
   ...overrides,
 });
 
-/** Reports the router's current path so a test can assert on a redirect. */
-const LocationProbe = ({ onChange }: { onChange: (path: string) => void }) => {
-  onChange(useLocation().pathname);
+/**
+ * Reports the router's current path and query string, so a test can assert
+ * on a redirect or on view state kept in the URL.
+ */
+const LocationProbe = ({
+  onChange,
+}: {
+  onChange: (pathname: string, search: string) => void;
+}) => {
+  const { pathname, search } = useLocation();
+  onChange(pathname, search);
   return null;
 };
 
@@ -67,15 +75,16 @@ export const renderWithProviders = (
     defaultOptions: { queries: { retry: false } },
   });
 
-  const location = { pathname: route };
+  const location = { pathname: route, search: "" };
 
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
       <AuthContext.Provider value={testAuth(auth)}>
         <MemoryRouter initialEntries={[route]}>
           <LocationProbe
-            onChange={(pathname) => {
+            onChange={(pathname, search) => {
               location.pathname = pathname;
+              location.search = search;
             }}
           />
           {children}

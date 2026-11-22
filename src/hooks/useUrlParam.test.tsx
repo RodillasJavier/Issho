@@ -1,0 +1,49 @@
+/**
+ * src/hooks/useUrlParam.test.tsx
+ *
+ * The rules every URL-backed filter relies on: an invalid value reads as the
+ * default, the default is written as an absent param, and every change drops
+ * `page` — otherwise a filter switch strands the viewer on a page number
+ * that belongs to the previous filter.
+ */
+import { describe, expect, it } from "vitest";
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { renderWithProviders } from "../test/renderWithProviders";
+import { isOneOf } from "../utils/enumGuard";
+import { useUrlParam } from "./useUrlParam";
+
+type Color = "red" | "blue";
+const isColor = isOneOf<Color>(["red", "blue"]);
+
+const Probe = () => {
+  const [color, setColor] = useUrlParam<Color>("color", "red", isColor);
+  return (
+    <>
+      <p>{color}</p>
+      <button onClick={() => setColor("red")}>red</button>
+      <button onClick={() => setColor("blue")}>blue</button>
+    </>
+  );
+};
+
+describe("useUrlParam", () => {
+  it("falls back to the default for an invalid value", () => {
+    renderWithProviders(<Probe />, { route: "/?color=green" });
+    expect(screen.getByRole("paragraph")).toHaveTextContent("red");
+  });
+
+  it("writes the value and drops page, leaving other params alone", async () => {
+    const user = userEvent.setup();
+    const { location } = renderWithProviders(<Probe />, {
+      route: "/?page=3&other=1",
+    });
+
+    await user.click(screen.getByRole("button", { name: "blue" }));
+    expect(screen.getByRole("paragraph")).toHaveTextContent("blue");
+    expect(location.search).toBe("?other=1&color=blue");
+
+    await user.click(screen.getByRole("button", { name: "red" }));
+    expect(location.search).toBe("?other=1");
+  });
+});

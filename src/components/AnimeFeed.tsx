@@ -58,7 +58,7 @@ export const AnimeFeed = ({ animeId }: AnimeFeedProps) => {
   });
   const entries = useMemo(
     () =>
-      (allEntries ?? []).filter(
+      allEntries?.filter(
         (entry) => entry.anime_id === animeId && entry.franchise_key == null
       ),
     [allEntries, animeId]
@@ -195,7 +195,6 @@ export const AnimeFeed = ({ animeId }: AnimeFeedProps) => {
         <section className="min-w-0 flex-1">
           <CommunityEntriesSection
             entries={entries}
-            resetKey={animeId}
             emptyMessage={
               user
                 ? "No activity for this season from you or your friends yet. Be the first to post!"

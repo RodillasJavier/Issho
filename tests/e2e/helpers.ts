@@ -4,7 +4,7 @@
  * Shared fixtures for the E2E suite. The accounts and titles here must match
  * supabase/seed.sql — that file is the source of truth.
  */
-import { expect, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
 
 export const PASSWORD = "TestPass1!";
 
@@ -35,4 +35,36 @@ export const signIn = async (page: Page, user: keyof typeof USERS) => {
 
   // useRedirectIfAuthenticated bounces off /signin once the session lands.
   await expect(page).toHaveURL("/", { timeout: 15_000 });
+};
+
+/** Mailpit, the local stack's catch-all inbox (`[local_smtp]` in config.toml). */
+const MAILPIT_URL = "http://127.0.0.1:54424";
+
+type MailpitMessage = { ID: string; Subject: string; HTML: string };
+
+/**
+ * The newest email sent to `to`, polling until GoTrue has handed it to
+ * Mailpit. Each spec signs up a fresh address, so "newest" is unambiguous.
+ */
+export const latestEmailTo = async (
+  request: APIRequestContext,
+  to: string
+): Promise<MailpitMessage> => {
+  let id = "";
+  await expect
+    .poll(
+      async () => {
+        const res = await request.get(`${MAILPIT_URL}/api/v1/search`, {
+          params: { query: `to:"${to}"`, limit: 1 },
+        });
+        const body = (await res.json()) as { messages: { ID: string }[] };
+        id = body.messages[0]?.ID ?? "";
+        return id;
+      },
+      { timeout: 15_000 }
+    )
+    .not.toBe("");
+
+  const res = await request.get(`${MAILPIT_URL}/api/v1/message/${id}`);
+  return (await res.json()) as MailpitMessage;
 };

@@ -18,6 +18,9 @@ import { useQuery } from "@tanstack/react-query";
 import { SearchX } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
+import { PAGE_PARAM, useUrlPage } from "../hooks/useUrlPage";
+import { useUrlParam } from "../hooks/useUrlParam";
+import { patchSearchParams, URL_STATE_NAV } from "../utils/searchParams";
 import { getProfileByUsername } from "../services/supabase/profiles";
 import {
   fetchUserListEntries,
@@ -62,17 +65,16 @@ export const UserProfilePage = () => {
   const { user, initializing } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const filterParam = searchParams.get("filter");
-  const activeFilter: AnimeListFilter = isAnimeListFilter(filterParam)
-    ? filterParam
-    : "all";
-
-  const sortParam = searchParams.get("sort");
-  const sortKey: SortKey = isSortKey(sortParam) ? sortParam : DEFAULT_SORT_KEY;
-
-  const pageParam = Number.parseInt(searchParams.get("page") ?? "", 10);
-  const pageNumber =
-    Number.isFinite(pageParam) && pageParam >= 1 ? pageParam - 1 : 0;
+  const [activeFilter, setActiveFilter] = useUrlParam<AnimeListFilter>(
+    "filter",
+    "all",
+    isAnimeListFilter
+  );
+  const [sortKey, handleSortChange] = useUrlParam<SortKey>(
+    "sort",
+    DEFAULT_SORT_KEY,
+    isSortKey
+  );
 
   const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
   const debouncedQuery = useDebouncedValue(query, 200);
@@ -91,11 +93,10 @@ export const UserProfilePage = () => {
   const [lastSyncedQuery, setLastSyncedQuery] = useState(urlQuery);
   const isExternalQueryReset = urlQuery !== lastSyncedQuery;
 
-  // Adjusted during render rather than in an effect, same pattern
-  // EntryList/CommunityEntriesSection use to reset their own page state on
-  // a prop change — avoids an extra cascading render, and is safe under
-  // StrictMode's double-rendering since the condition is false the second
-  // time through once the first render's setState lands.
+  // Adjusted during render rather than in an effect (React's "adjusting
+  // state when a prop changes" pattern) — avoids an extra cascading render,
+  // and is safe under StrictMode's double-rendering since the condition is
+  // false the second time through once the first render's setState lands.
   if (isExternalQueryReset) {
     setLastSyncedQuery(urlQuery);
     setQuery(urlQuery);
@@ -128,14 +129,12 @@ export const UserProfilePage = () => {
   useEffect(() => {
     if (debouncedQuery === urlQuery) return;
     setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (debouncedQuery === "") next.delete("q");
-        else next.set("q", debouncedQuery);
-        next.delete("page");
-        return next;
-      },
-      { replace: true }
+      (prev) =>
+        patchSearchParams(prev, {
+          q: debouncedQuery === "" ? null : debouncedQuery,
+          [PAGE_PARAM]: null,
+        }),
+      URL_STATE_NAV
     );
     // urlQuery/setSearchParams are read above but deliberately excluded
     // from the dependency array; see comment.
@@ -226,41 +225,13 @@ export const UserProfilePage = () => {
     return sortProfileCards(matched, sortKey);
   }, [seriesCards, activeFilter, effectiveQuery, sortKey]);
 
-  const pageCount = Math.max(
-    1,
-    Math.ceil(visibleCards.length / ITEMS_PER_PAGE)
-  );
-  const safePage = Math.min(pageNumber, pageCount - 1);
-  const paginatedCards = visibleCards.slice(
-    safePage * ITEMS_PER_PAGE,
-    (safePage + 1) * ITEMS_PER_PAGE
-  );
-
-  // `pageNumber` (read straight from the URL) can be out of range for the
-  // current `visibleCards` — a stale `?page=` left over from before a
-  // filter/search narrowed the list, or a bookmarked/shared link past the
-  // end. Rendering already self-corrects via `safePage`, but without this
-  // the address bar would keep the invalid value indefinitely, undermining
-  // the "URL is the source of truth for view state" design (see file-top
-  // comment) — a copied link would reproduce the same out-of-range page
-  // instead of the page the viewer actually saw.
-  useEffect(() => {
-    if (safePage === pageNumber) return;
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        const target1Indexed = safePage + 1;
-        if (target1Indexed === 1) next.delete("page");
-        else next.set("page", String(target1Indexed));
-        return next;
-      },
-      { replace: true }
-    );
-    // setSearchParams excluded deliberately — see comment on the query
-    // write-back effect above for why react-router's reference instability
-    // doesn't matter for a functional updater.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [safePage, pageNumber]);
+  const {
+    pageNumber,
+    pageCount,
+    pageItems: paginatedCards,
+    goPrev,
+    goNext,
+  } = useUrlPage(listEntries && visibleCards, ITEMS_PER_PAGE);
 
   const { data: friends } = useQuery({
     queryKey: ["friends", profile?.id],
@@ -269,16 +240,7 @@ export const UserProfilePage = () => {
   });
 
   const handleFilterChange = (filter: AnimeListFilter) => {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (filter === "all") next.delete("filter");
-        else next.set("filter", filter);
-        next.delete("page");
-        return next;
-      },
-      { replace: true }
-    );
+    setActiveFilter(filter);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -290,59 +252,22 @@ export const UserProfilePage = () => {
     // results before snapping back to page 1. Skipped when there's no
     // `page` param to clear: every keystroke calls this, and most of them
     // don't need a navigation at all.
-    if (searchParams.has("page")) {
+    if (searchParams.has(PAGE_PARAM)) {
       setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          next.delete("page");
-          return next;
-        },
-        { replace: true }
+        (prev) => patchSearchParams(prev, { [PAGE_PARAM]: null }),
+        URL_STATE_NAV
       );
     }
-  };
-
-  const handleSortChange = (key: SortKey) => {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (key === DEFAULT_SORT_KEY) next.delete("sort");
-        else next.set("sort", key);
-        next.delete("page");
-        return next;
-      },
-      { replace: true }
-    );
   };
 
   const handlePrevPage = () => {
-    if (safePage > 0) {
-      setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          const target1Indexed = safePage; // (safePage - 1) + 1
-          if (target1Indexed === 1) next.delete("page");
-          else next.set("page", String(target1Indexed));
-          return next;
-        },
-        { replace: true }
-      );
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
+    goPrev();
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleNextPage = () => {
-    if (safePage < pageCount - 1) {
-      setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          next.set("page", String(safePage + 2)); // (safePage + 1) + 1
-          return next;
-        },
-        { replace: true }
-      );
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
+    goNext();
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   // #endregion Component Logic
@@ -409,7 +334,7 @@ export const UserProfilePage = () => {
               onSortChange={handleSortChange}
               resultCount={visibleCards.length}
               totalCount={seriesCards.length}
-              pageNumber={safePage}
+              pageNumber={pageNumber}
               pageCount={pageCount}
               onPrevPage={handlePrevPage}
               onNextPage={handleNextPage}
@@ -461,7 +386,7 @@ export const UserProfilePage = () => {
             )}
 
             <Pagination
-              pageNumber={safePage}
+              pageNumber={pageNumber}
               pageCount={pageCount}
               onPrevPage={handlePrevPage}
               onNextPage={handleNextPage}

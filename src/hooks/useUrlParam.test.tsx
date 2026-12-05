@@ -47,13 +47,15 @@ describe("useUrlParam", () => {
     expect(location.search).toBe("?other=1");
   });
 
-  it("keeps page when the current value is re-selected", async () => {
+  it.each([
+    ["blue", "?color=blue&page=3"],
+    ["red", "?color=red&page=3"], // the default, spelled out
+    ["red", "?color=green&page=3"], // invalid, so it reads as the default
+  ])("keeps page when %s is re-selected from %s", async (name, route) => {
     const user = userEvent.setup();
-    const { location } = renderWithProviders(<Probe />, {
-      route: "/?color=blue&page=3",
-    });
+    const { location } = renderWithProviders(<Probe />, { route });
 
-    await user.click(screen.getByRole("button", { name: "blue" }));
-    expect(location.search).toBe("?color=blue&page=3");
+    await user.click(screen.getByRole("button", { name }));
+    expect(location.search).toBe(route);
   });
 });

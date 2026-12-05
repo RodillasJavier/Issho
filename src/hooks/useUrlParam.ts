@@ -21,11 +21,15 @@ export function useUrlParam<T extends string>(
   const value = isValid(raw) ? raw : defaultValue;
 
   const setValue = (next: T) => {
-    const nextRaw = next === defaultValue ? null : next;
     // Re-selecting the current value is not "a different list": keep the
-    // page rather than bouncing the viewer to page 1.
-    if (nextRaw === raw) return;
-    patchSearchParams({ [key]: nextRaw, [PAGE_PARAM]: null });
+    // page rather than bouncing the viewer to page 1. Compared against the
+    // value read, not the raw param, so a URL that spells out the default
+    // (`?filter=all`) or holds an invalid value counts too.
+    if (next === value) return;
+    patchSearchParams({
+      [key]: next === defaultValue ? null : next,
+      [PAGE_PARAM]: null,
+    });
   };
 
   return [value, setValue] as const;

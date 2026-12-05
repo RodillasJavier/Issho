@@ -18,7 +18,7 @@ One to two sentence description.
 - [Issue Number](Link)
 - [Issue Number](Link)
 
-## Testing Checklist
+## Author Checklist
 
 Tick what applies; strike through (`~~item~~`) anything that doesn't, rather than deleting it. See `docs/TESTING.md`.
 
@@ -40,8 +40,8 @@ Tick what applies; strike through (`~~item~~`) anything that doesn't, rather tha
 ## How to Test
 
 <!--
-Numbered steps a reviewer can follow to check this PR by hand. Write
-instructions, not a report of what you did.
+Numbered checkbox steps a reviewer follows to check this PR by hand, ticking
+each one off as they go. Write instructions, not a report of what you did.
 
 - Setup first: anything beyond `npm run dev` on this branch (env vars, the
   local stack, an account or data in a particular state).
@@ -55,7 +55,7 @@ instructions, not a report of what you did.
 
 **Setup:**
 
-1. Step, then what you should see
+1. [ ] Step, then what you should see
 
 ## Screenshots/Screen Recordings
 

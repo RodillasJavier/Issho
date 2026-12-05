@@ -12,15 +12,14 @@
  * purely so the page can say "private" rather than misreport an empty list
  * as "no anime in list yet".
  */
-import { useEffect, useMemo, useState } from "react";
-import { useParams, useSearchParams } from "react-router";
+import { useMemo } from "react";
+import { useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { SearchX } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
-import { useDebouncedValue } from "../hooks/useDebouncedValue";
-import { PAGE_PARAM, useUrlPage } from "../hooks/useUrlPage";
+import { useUrlPage } from "../hooks/useUrlPage";
 import { useUrlParam } from "../hooks/useUrlParam";
-import { patchSearchParams, URL_STATE_NAV } from "../utils/searchParams";
+import { useUrlSearchQuery } from "../hooks/useUrlSearchQuery";
 import { getProfileByUsername } from "../services/supabase/profiles";
 import {
   fetchUserListEntries,
@@ -63,8 +62,6 @@ const ITEMS_PER_PAGE = 12;
 export const UserProfilePage = () => {
   const { username } = useParams<{ username: string }>();
   const { user, initializing } = useAuth();
-  const [searchParams, setSearchParams] = useSearchParams();
-
   const [activeFilter, setActiveFilter] = useUrlParam<AnimeListFilter>(
     "filter",
     "all",
@@ -76,70 +73,11 @@ export const UserProfilePage = () => {
     isSortKey
   );
 
-  const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
-  const debouncedQuery = useDebouncedValue(query, 200);
-  const urlQuery = searchParams.get("q") ?? "";
-
-  // The last `q` value read from the URL, so the render-time adjustment
-  // below can tell "the URL changed under us" (a fresh nav link — even to
-  // this same profile, e.g. clicking "My List" while already on it, which
-  // doesn't change `useParams().username` and so wouldn't otherwise be
-  // noticed — Back/Forward, switching profiles, or a hand-edited URL) from
-  // "the URL is still whatever it was." Comparing against `query` directly
-  // instead would misfire on every keystroke, since `query` updates
-  // immediately while the URL only catches up once the debounced
-  // write-back below runs. `useState`, not `useRef`: this comparison runs
-  // during render, where refs can't be read.
-  const [lastSyncedQuery, setLastSyncedQuery] = useState(urlQuery);
-  const isExternalQueryReset = urlQuery !== lastSyncedQuery;
-
-  // Adjusted during render rather than in an effect (React's "adjusting
-  // state when a prop changes" pattern) — avoids an extra cascading render,
-  // and is safe under StrictMode's double-rendering since the condition is
-  // false the second time through once the first render's setState lands.
-  if (isExternalQueryReset) {
-    setLastSyncedQuery(urlQuery);
-    setQuery(urlQuery);
-  }
-
-  // `debouncedQuery` lags `query` by design (that's the whole point of
-  // useDebouncedValue) — but on the render where an external reset just
-  // fired above, `debouncedQuery` hasn't had its 200ms to catch up yet, so
-  // using it directly here would filter/paginate the list against the query
-  // that was just cleared from the search box. `urlQuery` is already the
-  // settled value in that case (it came from the URL, not a keystroke), so
-  // use it instead for that one render.
-  const effectiveQuery = isExternalQueryReset ? urlQuery : debouncedQuery;
-
-  // Writes the debounced query to the URL once it settles on something the
-  // URL doesn't already reflect. Deliberately compares against `urlQuery`
-  // (read fresh, not listed as a dependency) rather than `lastSyncedQuery`:
-  // an external reset updates `query` — and eventually `debouncedQuery` —
-  // well before this effect should react, and by the time `debouncedQuery`
-  // actually settles 200ms later, `urlQuery` has already caught up too, so
-  // the comparison correctly finds no diff and skips. Depending on
-  // `urlQuery` instead would fire this effect immediately on every
-  // external reset, before `debouncedQuery` has had a chance to catch up,
-  // clobbering the reset with a stale re-write. `setSearchParams` is
-  // deliberately excluded too — react-router doesn't guarantee it's
-  // referentially stable across navigations, and this effect must only
-  // react to `debouncedQuery` actually settling on something new, not to
-  // `setSearchParams` merely being a new function reference; the
-  // functional-updater form below doesn't need a "fresh" one anyway.
-  useEffect(() => {
-    if (debouncedQuery === urlQuery) return;
-    setSearchParams(
-      (prev) =>
-        patchSearchParams(prev, {
-          q: debouncedQuery === "" ? null : debouncedQuery,
-          [PAGE_PARAM]: null,
-        }),
-      URL_STATE_NAV
-    );
-    // urlQuery/setSearchParams are read above but deliberately excluded
-    // from the dependency array; see comment.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedQuery]);
+  const {
+    query,
+    setQuery,
+    settledQuery: effectiveQuery,
+  } = useUrlSearchQuery(200, true);
 
   const {
     data: profile,
@@ -231,7 +169,15 @@ export const UserProfilePage = () => {
     pageItems: paginatedCards,
     goPrev,
     goNext,
-  } = useUrlPage(listEntries && visibleCards, ITEMS_PER_PAGE);
+  } = useUrlPage(
+    visibleCards,
+    ITEMS_PER_PAGE,
+    // Not complete until the orphan-series cards are in too: rewriting the
+    // URL against the shorter list would wipe a valid `?page=` from a Back
+    // nav. The season cards still render meanwhile.
+    !!listEntries &&
+      (orphanFranchiseKeys.length === 0 || orphanFranchises !== undefined)
+  );
 
   const { data: friends } = useQuery({
     queryKey: ["friends", profile?.id],
@@ -242,22 +188,6 @@ export const UserProfilePage = () => {
   const handleFilterChange = (filter: AnimeListFilter) => {
     setActiveFilter(filter);
     window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  const handleQueryChange = (value: string) => {
-    setQuery(value);
-    // Reset to page 1 immediately rather than waiting for the debounced
-    // write-back effect below to catch up with the new `q` ~200ms later —
-    // otherwise a later page briefly re-renders against the new (filtered)
-    // results before snapping back to page 1. Skipped when there's no
-    // `page` param to clear: every keystroke calls this, and most of them
-    // don't need a navigation at all.
-    if (searchParams.has(PAGE_PARAM)) {
-      setSearchParams(
-        (prev) => patchSearchParams(prev, { [PAGE_PARAM]: null }),
-        URL_STATE_NAV
-      );
-    }
   };
 
   const handlePrevPage = () => {
@@ -329,7 +259,7 @@ export const UserProfilePage = () => {
           <>
             <ListToolbar
               query={query}
-              onQueryChange={handleQueryChange}
+              onQueryChange={setQuery}
               sortKey={sortKey}
               onSortChange={handleSortChange}
               resultCount={visibleCards.length}
@@ -356,7 +286,7 @@ export const UserProfilePage = () => {
                 {query && (
                   <button
                     type="button"
-                    onClick={() => handleQueryChange("")}
+                    onClick={() => setQuery("")}
                     className="mt-4 inline-flex h-8 cursor-pointer items-center rounded-md border border-zinc-800 bg-neutral-950/60 px-3 text-xs font-medium text-zinc-400 transition-colors hover:border-zinc-700 hover:text-zinc-100"
                   >
                     Clear search

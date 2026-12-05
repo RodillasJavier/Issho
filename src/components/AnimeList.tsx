@@ -25,6 +25,7 @@ import { splitGenres } from "../utils/anime";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import { useUrlPage } from "../hooks/useUrlPage";
 import { useUrlParam } from "../hooks/useUrlParam";
+import { isOneOf } from "../utils/enumGuard";
 import { searchAnimeFromAniList } from "../api/animeSearch";
 
 // #region Types
@@ -108,7 +109,7 @@ export const AnimeList = () => {
   const [activeGenre, setActiveGenre] = useUrlParam(
     "genre",
     ALL_GENRES,
-    (genre): genre is string => genreFilters.includes(genre)
+    isOneOf(genreFilters)
   );
 
   // Every local anime grouped into franchises, independent of the current

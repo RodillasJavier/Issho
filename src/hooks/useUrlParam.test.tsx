@@ -46,4 +46,14 @@ describe("useUrlParam", () => {
     await user.click(screen.getByRole("button", { name: "red" }));
     expect(location.search).toBe("?other=1");
   });
+
+  it("keeps page when the current value is re-selected", async () => {
+    const user = userEvent.setup();
+    const { location } = renderWithProviders(<Probe />, {
+      route: "/?color=blue&page=3",
+    });
+
+    await user.click(screen.getByRole("button", { name: "blue" }));
+    expect(location.search).toBe("?color=blue&page=3");
+  });
 });

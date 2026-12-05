@@ -59,12 +59,13 @@ rather than a number, so it can't contradict the dashboard's OTP expiry.
 
    The templates load a 72px logo, `public/email-logo.png`, from
    `https://www.issho.live/email-logo.png` directly, because some mail clients
-   won't follow a redirect for an image. It ships with the app, so deploy before
-   pasting a template that references it.
+   won't follow a redirect for an image.
 
-4. **Paste the templates.** Under Authentication → Emails → Templates, for each
-   row of the table above, set the subject and replace the body with the
-   file's full contents.
+4. **Paste the templates, after deploying.** The templates load
+   `email-logo.png` from the live site, so pasting one before the app deploy
+   that ships it shows a broken logo. Then, under Authentication → Emails →
+   Templates, for each row of the table above, set the subject and replace the
+   body with the file's full contents.
 
 5. **Test delivery.** Sign up at https://issho.live with a Gmail address and an
    Outlook address. In Gmail, open ⋮ → "Show original" and confirm SPF, DKIM,

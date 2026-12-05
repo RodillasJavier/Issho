@@ -7,10 +7,11 @@
  * adding any of them to your list imports it behind the scenes, so there's no
  * separate "add to database" step.
  *
- * The browse genre and page live in the URL (`?genre=`, `?page=`) so Back
- * from a title restores the page the viewer left (#51) rather than page 1.
+ * The search text, browse genre and page live in the URL (`?q=`, `?genre=`,
+ * `?page=`) so Back from a title restores the list the viewer left (#51)
+ * rather than page 1 of an unfiltered grid.
  */
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { Filter, Search } from "lucide-react";
@@ -25,6 +26,7 @@ import { splitGenres } from "../utils/anime";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import { useUrlPage } from "../hooks/useUrlPage";
 import { useUrlParam } from "../hooks/useUrlParam";
+import { useUrlSearchQuery } from "../hooks/useUrlSearchQuery";
 import { isOneOf } from "../utils/enumGuard";
 import { searchAnimeFromAniList } from "../api/animeSearch";
 
@@ -66,7 +68,12 @@ const matchesText = (anime: Anime, query: string): boolean =>
 
 export const AnimeList = () => {
   const { user, initializing } = useAuth();
-  const [searchQuery, setSearchQuery] = useState("");
+  // Doesn't drop `page`: search mode has no pages, and the browse `?page=`
+  // is kept for when the box is cleared.
+  const { query: searchQuery, setQuery: setSearchQuery } = useUrlSearchQuery(
+    REMOTE_DEBOUNCE_MS,
+    false
+  );
 
   const trimmedQuery = searchQuery.trim();
   const isSearching = trimmedQuery.length > 0;

@@ -190,6 +190,8 @@ export const EntryList = ({ filter }: EntryListProps) => {
     return <div>Error loading entries: {error.message}</div>;
   }
 
+  // `entries` is just this page; the header counts the whole filtered list.
+  const totalEntries = filteredEntries?.length ?? 0;
   const featuredEntries = entries.slice(0, 5);
   // Keying on the actual entry ids (rather than relying on array identity,
   // which changes on every render via .slice()) lets the carousel remount
@@ -228,7 +230,7 @@ export const EntryList = ({ filter }: EntryListProps) => {
             </h3>
             <div className="flex items-center gap-3">
               <p className="font-mono text-xs text-neutral-600">
-                {entries.length} {entries.length === 1 ? "entry" : "entries"}
+                {totalEntries} {totalEntries === 1 ? "entry" : "entries"}
               </p>
               <Pagination
                 pageNumber={pageNumber}

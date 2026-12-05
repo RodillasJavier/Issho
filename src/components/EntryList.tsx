@@ -28,7 +28,7 @@ import {
   type ActivityFilter,
 } from "../constants/activityFilters";
 import { useAuth } from "../hooks/useAuth";
-import { useClampedPage } from "../hooks/useClampedPage";
+import { useUrlPage } from "../hooks/useUrlPage";
 import { getFriendIds } from "../services/supabase/friendships";
 import { getProfileById, profileQueryKey } from "../services/supabase/profiles";
 import {
@@ -101,37 +101,30 @@ export const EntryList = ({ filter }: EntryListProps) => {
     enabled: !!user,
   });
 
+  // `undefined` until everything the active filter needs has loaded, so
+  // useUrlPage doesn't clamp a `?page=` from the URL against an empty list.
   const filteredEntries = useMemo(() => {
-    if (!allEntries || !user) return [];
+    if (!allEntries || !user) return undefined;
     if (filter === "mine") {
       return allEntries.filter((entry) => entry.user_id === user.id);
     }
     if (filter === "friends") {
       return friendIds
         ? allEntries.filter((entry) => friendIds.includes(entry.user_id))
-        : [];
+        : undefined;
     }
     // allEntries is already RLS-scoped to the viewer + their friends, so
     // "all" needs no further client-side filtering.
     return allEntries;
   }, [allEntries, filter, user, friendIds]);
 
-  // Resets to page 1 whenever `filter` (owned by Home) changes; otherwise
-  // clamps down when filteredEntries shrinks (a background refetch of the
-  // shared feed query, e.g. window refocus or a friend's visibility
-  // changing, can legitimately return fewer rows). Same hook
-  // CommunityEntriesSection uses for its own resetKey clamp.
-  const { pageNumber, pageCount, setPageNumber } = useClampedPage(
-    filteredEntries.length,
-    ENTRIES_PER_PAGE,
-    filter
-  );
-
-  const entries = filteredEntries.slice(
-    pageNumber * ENTRIES_PER_PAGE,
-    (pageNumber + 1) * ENTRIES_PER_PAGE
-  );
-  const hasMore = (pageNumber + 1) * ENTRIES_PER_PAGE < filteredEntries.length;
+  const {
+    pageNumber,
+    pageCount,
+    pageItems: entries,
+    goPrev,
+    goNext,
+  } = useUrlPage(filteredEntries, ENTRIES_PER_PAGE);
 
   // Friends' entries from the last 7 days, for FollowingPanel's headline stat
   const recentActivityCount = useMemo(() => {
@@ -143,18 +136,6 @@ export const EntryList = ({ filter }: EntryListProps) => {
         new Date(entry.created_at).getTime() >= since
     ).length;
   }, [allEntries, friendIds]);
-
-  const handlePrevPage = () => {
-    if (pageNumber > 0) {
-      setPageNumber(pageNumber - 1);
-    }
-  };
-
-  const handleNextPage = () => {
-    if (hasMore) {
-      setPageNumber(pageNumber + 1);
-    }
-  };
   // #endregion Component Logic
 
   // #region Render
@@ -209,6 +190,8 @@ export const EntryList = ({ filter }: EntryListProps) => {
     return <div>Error loading entries: {error.message}</div>;
   }
 
+  // `entries` is just this page; the header counts the whole filtered list.
+  const totalEntries = filteredEntries?.length ?? 0;
   const featuredEntries = entries.slice(0, 5);
   // Keying on the actual entry ids (rather than relying on array identity,
   // which changes on every render via .slice()) lets the carousel remount
@@ -247,13 +230,13 @@ export const EntryList = ({ filter }: EntryListProps) => {
             </h3>
             <div className="flex items-center gap-3">
               <p className="font-mono text-xs text-neutral-600">
-                {entries.length} {entries.length === 1 ? "entry" : "entries"}
+                {totalEntries} {totalEntries === 1 ? "entry" : "entries"}
               </p>
               <Pagination
                 pageNumber={pageNumber}
                 pageCount={pageCount}
-                onPrevPage={handlePrevPage}
-                onNextPage={handleNextPage}
+                onPrevPage={goPrev}
+                onNextPage={goNext}
                 label="Top pagination"
               />
             </div>
@@ -268,8 +251,8 @@ export const EntryList = ({ filter }: EntryListProps) => {
           <Pagination
             pageNumber={pageNumber}
             pageCount={pageCount}
-            onPrevPage={handlePrevPage}
-            onNextPage={handleNextPage}
+            onPrevPage={goPrev}
+            onNextPage={goNext}
           />
         </>
       )}

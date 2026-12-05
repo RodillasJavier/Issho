@@ -3,9 +3,8 @@
  *
  * Factory for "is this a known value from a fixed set" type guards — the
  * shape every `useSearchParams().get(...)` result (a raw `string | null`)
- * needs before it can be trusted as a narrower union type. Used to build
- * `isAnimeListFilter`/`isSortKey`, both of which restore filter/sort state
- * from the URL.
+ * needs before it can be trusted as a narrower union type — and the
+ * validator shape `useUrlParam` expects.
  */
 export const isOneOf =
   <T extends string>(values: readonly T[]) =>

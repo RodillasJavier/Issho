@@ -14,63 +14,40 @@
  * "Community" here means the viewer's friends, not every user: the callers
  * pass in the same RLS-scoped feed fetch the homepage uses, filtered by
  * anime/franchise.
+ *
+ * The page lives in the URL (`useUrlPage`), so Back from an entry restores
+ * it, and hopping to another season/series resets it on its own — those are
+ * plain links that carry no `?page=`.
  */
 import { FeaturedEntry } from "./FeaturedEntry";
 import { EntryCompactRow } from "./EntryCompactRow";
 import { Pagination } from "./ui/Pagination";
-import { useClampedPage } from "../hooks/useClampedPage";
+import { useUrlPage } from "../hooks/useUrlPage";
 import type { Entry } from "../types/database.types";
 
 const ENTRIES_PER_PAGE = 10;
 
 interface CommunityEntriesSectionProps {
+  // `undefined` while the feed is still loading — distinct from `[]`, so a
+  // `?page=` from the URL isn't clamped away before the entries arrive.
   entries: Entry[] | undefined;
   emptyMessage: string;
-  // Identifies which season/franchise is being viewed (animeId or
-  // franchiseKey) so pagination can reset when the caller navigates to a
-  // different one — AnimeFeed's route isn't `key`-ed, so this component can
-  // stay mounted across a season-to-season hop, and resetting off `entries`
-  // identity instead would wrongly reset the page on every vote/comment
-  // mutation too (those also produce a new `entries` array reference).
-  resetKey: string | number;
 }
 
 export const CommunityEntriesSection = ({
   entries,
   emptyMessage,
-  resetKey,
 }: CommunityEntriesSectionProps) => {
-  const allEntries = entries ?? [];
-
-  // Reset to page 1 whenever resetKey changes (see prop doc above);
-  // otherwise clamp down when allEntries shrinks (a background refetch of
-  // the shared feed query — window refocus, a friend's visibility changing —
-  // can legitimately return fewer rows). Same hook EntryList uses for its
-  // own filter-keyed clamp.
-  const { pageNumber, pageCount, setPageNumber } = useClampedPage(
-    allEntries.length,
-    ENTRIES_PER_PAGE,
-    resetKey
+  const { pageNumber, pageCount, pageItems, goPrev, goNext } = useUrlPage(
+    entries,
+    ENTRIES_PER_PAGE
   );
 
-  const featuredEntries = allEntries.slice(0, 5);
+  const featuredEntries = (entries ?? []).slice(0, 5);
   // Keying on the actual entry ids (rather than array identity, which
   // changes on every render) lets the carousel remount and reset its
   // rotation only when the underlying entries truly change.
   const featuredKey = featuredEntries.map((entry) => entry.id).join(",");
-
-  const pageEntries = allEntries.slice(
-    pageNumber * ENTRIES_PER_PAGE,
-    (pageNumber + 1) * ENTRIES_PER_PAGE
-  );
-  const hasMore = (pageNumber + 1) * ENTRIES_PER_PAGE < allEntries.length;
-
-  const handlePrevPage = () => {
-    if (pageNumber > 0) setPageNumber(pageNumber - 1);
-  };
-  const handleNextPage = () => {
-    if (hasMore) setPageNumber(pageNumber + 1);
-  };
 
   return (
     <section
@@ -99,13 +76,13 @@ export const CommunityEntriesSection = ({
           <Pagination
             pageNumber={pageNumber}
             pageCount={pageCount}
-            onPrevPage={handlePrevPage}
-            onNextPage={handleNextPage}
+            onPrevPage={goPrev}
+            onNextPage={goNext}
             label="Top pagination"
           />
 
           <div className="flex flex-col gap-2">
-            {pageEntries.map((entry) => (
+            {pageItems.map((entry) => (
               <EntryCompactRow key={entry.id} entry={entry} />
             ))}
           </div>
@@ -113,8 +90,8 @@ export const CommunityEntriesSection = ({
           <Pagination
             pageNumber={pageNumber}
             pageCount={pageCount}
-            onPrevPage={handlePrevPage}
-            onNextPage={handleNextPage}
+            onPrevPage={goPrev}
+            onNextPage={goNext}
           />
         </div>
       ) : (

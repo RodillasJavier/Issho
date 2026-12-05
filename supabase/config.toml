@@ -237,23 +237,8 @@ otp_length = 6
 # Number of seconds before the email OTP expires (defaults to 1 hour).
 otp_expiry = 3600
 
-# Production sends through custom SMTP on issho.live (configured in the
-# hosted dashboard, see docs/EMAIL.md). Locally, mail stays in Mailpit
-# ([local_smtp] above), so this block stays commented out.
-# [auth.email.smtp]
-# enabled = true
-# host = "smtp.resend.com"
-# port = 465
-# user = "resend"
-# pass = "env(SMTP_PASS)"
-# admin_email = "no-reply@issho.live"
-# sender_name = "Issho"
-
-# Auth email templates. The HTML files in supabase/templates/ are the source of
-# truth: these blocks apply them to the local stack only, and the hosted
-# project needs each subject and body pasted into the dashboard
-# (docs/EMAIL.md). Restart the stack (`supabase stop && supabase start`)
-# after editing a template.
+# Production SMTP and templates are set in the hosted dashboard, not here; see
+# docs/EMAIL.md. These blocks apply the templates to the local stack only.
 [auth.email.template.confirmation]
 subject = "Confirm your email for Issho"
 content_path = "./supabase/templates/confirmation.html"

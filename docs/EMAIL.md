@@ -26,26 +26,22 @@ The four files share one layout, copied into each because GoTrue templates have
 no includes. Change the layout in all four. Keep the HTML table-based with
 inline styles: email clients ignore `<style>` blocks and most modern CSS.
 Template variables: `{{ .ConfirmationURL }}`, `{{ .Email }}`, and in
-`email_change.html` `{{ .NewEmail }}`.
+`email_change.html` `{{ .NewEmail }}`. The copy says the link "expires soon"
+rather than a number, so it can't contradict the dashboard's OTP expiry.
 
 ## Production setup (one-time)
 
-1. **Verify the domain with an SMTP provider.** These steps use Resend, but any
-   provider works. Add `issho.live` in the Resend dashboard and create the DNS
-   records it lists at your registrar: an SPF `TXT` and an `MX` on the `send`
-   subdomain, and a DKIM `TXT` at `resend._domainkey`. Also add a DMARC record,
-   which Gmail and Yahoo require of bulk senders and which helps every sender:
-
-   ```
-   _dmarc.issho.live  TXT  "v=DMARC1; p=none;"
-   ```
-
-   Wait until Resend shows the domain as verified, then create an API key with
-   sending access.
+1. **Verified sending domain (done).** Mail goes out through Resend from the
+   subdomain `contact.issho.live`, whose DNS lives at Squarespace: a DKIM `TXT`
+   at `resend._domainkey.contact`, and an SPF `TXT` plus `MX` at
+   `send.contact`. DMARC is the parent domain's record
+   (`_dmarc.issho.live  TXT  "v=DMARC1; p=none;"`), which covers subdomains.
+   The sender has to be an address on `contact.issho.live`: Resend rejects mail
+   from any domain it hasn't verified, including the bare `issho.live`.
 
 2. **Point Supabase at it.** In the Supabase dashboard, go to Authentication →
    Emails → SMTP Settings and enable custom SMTP:
-   - Sender email: `no-reply@issho.live`
+   - Sender email: `no-reply@contact.issho.live`
    - Sender name: `Issho`
    - Host `smtp.resend.com`, port `465`, username `resend`, password = the API
      key
@@ -59,20 +55,18 @@ Template variables: `{{ .ConfirmationURL }}`, `{{ .Email }}`, and in
    make sure Redirect URLs include both `https://www.issho.live/**` and
    `https://issho.live/**`. The app sends people back to
    `window.location.origin` after confirming and to `/reset-password` after a
-   reset, and Supabase drops any redirect not on that list. The templates
-   load the logo from `https://www.issho.live/logo.png` directly, because some
-   mail clients won't follow a redirect for an image.
+   reset, and Supabase drops any redirect not on that list.
+
+   The templates load a 72px logo, `public/email-logo.png`, from
+   `https://www.issho.live/email-logo.png` directly, because some mail clients
+   won't follow a redirect for an image. It ships with the app, so deploy before
+   pasting a template that references it.
 
 4. **Paste the templates.** Under Authentication → Emails → Templates, for each
    row of the table above, set the subject and replace the body with the
    file's full contents.
 
-5. **Check the expiry wording.** The templates say the link "expires soon"
-   rather than giving a number. If you want an exact figure, check
-   Authentication → Providers → Email → "Email OTP Expiration" and edit all four
-   files to match.
-
-6. **Test delivery.** Sign up at https://issho.live with a Gmail address and an
+5. **Test delivery.** Sign up at https://issho.live with a Gmail address and an
    Outlook address. In Gmail, open ⋮ → "Show original" and confirm SPF, DKIM,
    and DMARC all show `PASS`. https://www.mail-tester.com gives a spam score
    for one-off checks.

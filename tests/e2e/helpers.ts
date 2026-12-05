@@ -57,6 +57,7 @@ export const latestEmailTo = async (
         const res = await request.get(`${MAILPIT_URL}/api/v1/search`, {
           params: { query: `to:"${to}"`, limit: 1 },
         });
+        expect(res.ok(), `Mailpit search at ${MAILPIT_URL}`).toBeTruthy();
         const body = (await res.json()) as { messages: { ID: string }[] };
         id = body.messages[0]?.ID ?? "";
         return id;
@@ -66,5 +67,6 @@ export const latestEmailTo = async (
     .not.toBe("");
 
   const res = await request.get(`${MAILPIT_URL}/api/v1/message/${id}`);
+  expect(res.ok(), `Mailpit message ${id}`).toBeTruthy();
   return (await res.json()) as MailpitMessage;
 };

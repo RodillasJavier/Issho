@@ -10,7 +10,7 @@ Issho (一緒) is a community-driven anime tracking platform: users add reviews,
 
 Standard Vite/npm scripts — see `package.json`. Tests: `npm test` (unit, needs nothing), `npm run test:rls` (needs `npm run db:up`), `npm run test:e2e` (needs `supabase start`). `npm run db:reset` replays migrations — required after changing one, since the E2E seed step does not. Details in `docs/TESTING.md` / `docs/CICD.md`.
 
-Environment variables (`.env`, not committed): `VITE_SUPABASE_ANON_KEY`; optionally `SUPABASE_SERVICE_ROLE_KEY` for direct-write runs of `scripts/backfill-anilist.ts` (one-time MAL→AniList backfill, already executed — resumable/idempotent; `--dry-run` and `--emit-sql` work with the anon key). `VITE_SUPABASE_URL` is optional — `src/supabase-client.ts` falls back to the production URL, so set it only to point at the local stack (Playwright does). See `.env.example`.
+Environment variables (`.env`, not committed): `VITE_SUPABASE_ANON_KEY`; optionally `SUPABASE_SERVICE_ROLE_KEY` for direct-write runs of `scripts/backfill-anilist.ts` (one-time MAL→AniList backfill, already executed — resumable/idempotent; `--dry-run` and `--emit-sql` work with the anon key). `VITE_SUPABASE_URL` is optional — `src/supabase-client.ts` falls back to the production URL, so set it only to point at the local stack (Playwright does). `VITE_TURNSTILE_SITE_KEY` is optional too — unset means no CAPTCHA widget, which is correct wherever Supabase has CAPTCHA off (see **Auth**). See `.env.example`.
 
 ## Architecture
 
@@ -22,6 +22,8 @@ Environment variables (`.env`, not committed): `VITE_SUPABASE_ANON_KEY`; optiona
 - `src/types/database.types.ts` — hand-maintained TypeScript types mirroring the Supabase schema (not auto-generated). Update this file manually when the schema changes.
 
 **Auth**: `AuthContext`/`AuthProvider` (`src/context/`) wrap Supabase Auth session state (`onAuthStateChange`) and expose `signInWithEmail`/`signUpWithEmail`/`signOut`/`user`/`initializing`. `initializing` is true only until the first session lookup settles: **any consumer that renders one thing signed-in and another signed-out must wait on it**, or it paints the signed-out branch for a logged-in user. Components that render `null` when `!user` are already fine; the ones that matter pick a *query function* or a redirect from `user` (`EntryDetail` fired the anonymous de-identified RPC this way). Consume via the `useAuth()` hook (`src/hooks/useAuth.ts`), which throws if used outside the provider. `AuthProvider` wraps the whole app in `main.tsx`, above the router.
+
+**CAPTCHA**: production Supabase Auth requires a Cloudflare Turnstile token on sign-up, sign-in, password reset, and resend — and that includes the `signInWithPassword` password re-check in `services/supabase/account.ts`. Every such call goes through `useCaptcha().withToken(...)` with the hook's `widget` rendered in the form; a new call site that skips it works locally (CAPTCHA is off there) and fails in production. When enabling CAPTCHA on a project, ship the frontend with `VITE_TURNSTILE_SITE_KEY` set *first*, then flip the dashboard toggle — the other order locks everyone out.
 
 **Data fetching**: TanStack React Query (`QueryClientProvider` in `main.tsx`) is used for server-state caching in components; the `src/api/` and `src/services/` layers are the underlying query functions, not hooks themselves.
 

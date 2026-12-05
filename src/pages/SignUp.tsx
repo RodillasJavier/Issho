@@ -115,9 +115,9 @@ export const SignUp = () => {
             <span className="font-semibold text-white">{email}</span>.
           </p>
           <p className="mt-2 text-sm text-content-muted">
-            Look for an email from Issho and click the link inside to activate
-            your account. It can take a minute to arrive, so check your spam
-            folder if you don&apos;t see it.
+            Click the link in that email to activate your account. It can take a
+            minute to arrive, so check your spam folder if you don&apos;t see
+            it.
           </p>
         </AuthStatusCard>
       </AuthLayout>

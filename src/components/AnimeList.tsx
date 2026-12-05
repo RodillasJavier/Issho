@@ -23,7 +23,6 @@ import { Skeleton } from "./ui/Skeleton";
 import { Pagination } from "./ui/Pagination";
 import { groupAnimeByFranchise } from "../utils/franchise";
 import { splitGenres } from "../utils/anime";
-import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import { useUrlPage } from "../hooks/useUrlPage";
 import { useUrlParam } from "../hooks/useUrlParam";
 import { useUrlSearchQuery } from "../hooks/useUrlSearchQuery";
@@ -70,15 +69,16 @@ export const AnimeList = () => {
   const { user, initializing } = useAuth();
   // Doesn't drop `page`: search mode has no pages, and the browse `?page=`
   // is kept for when the box is cleared.
-  const { query: searchQuery, setQuery: setSearchQuery } = useUrlSearchQuery(
-    REMOTE_DEBOUNCE_MS,
-    false
-  );
+  const {
+    query: searchQuery,
+    setQuery: setSearchQuery,
+    settledQuery,
+  } = useUrlSearchQuery(REMOTE_DEBOUNCE_MS, false);
 
   const trimmedQuery = searchQuery.trim();
   const isSearching = trimmedQuery.length > 0;
 
-  const debouncedQuery = useDebouncedValue(trimmedQuery, REMOTE_DEBOUNCE_MS);
+  const debouncedQuery = settledQuery.trim();
   const shouldSearchRemote = debouncedQuery.length >= MIN_REMOTE_QUERY_LENGTH;
 
   // AniList is a third-party API this app calls directly from the browser —

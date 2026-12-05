@@ -40,7 +40,7 @@ export const signIn = async (page: Page, user: keyof typeof USERS) => {
 /** Mailpit, the local stack's catch-all inbox (`[local_smtp]` in config.toml). */
 const MAILPIT_URL = "http://127.0.0.1:54424";
 
-type MailpitMessage = { ID: string; Subject: string; HTML: string };
+type MailpitMessage = { Subject: string; HTML: string };
 
 /**
  * The newest email sent to `to`, polling until GoTrue has handed it to

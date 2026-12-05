@@ -20,6 +20,8 @@
  *    "password last changed" timestamp.
  *  - It counts against the token endpoint's rate limit (30 per 5 minutes by
  *    default).
+ *  - With CAPTCHA enabled it needs a Turnstile token like any other sign-in,
+ *    so both operations take one (from `useCaptcha`).
  */
 import supabase from "../../supabase-client";
 
@@ -40,9 +42,14 @@ export class IncorrectPasswordError extends Error {
  */
 const reauthenticate = async (
   email: string,
-  password: string
+  password: string,
+  captchaToken?: string
 ): Promise<void> => {
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const { error } = await supabase.auth.signInWithPassword({
+    email,
+    password,
+    options: { captchaToken },
+  });
   if (!error) return;
 
   if (error.code === "invalid_credentials") throw new IncorrectPasswordError();
@@ -58,17 +65,19 @@ const reauthenticate = async (
  * @param currentEmail the address currently on the account
  * @param currentPassword the account password, to prove identity
  * @param newEmail the address to move to
+ * @param captchaToken Turnstile token for the password re-check
  */
 export const requestEmailChange = async (
   currentEmail: string,
   currentPassword: string,
-  newEmail: string
+  newEmail: string,
+  captchaToken?: string
 ): Promise<void> => {
   if (newEmail === currentEmail) {
     throw new Error("That is already your email address.");
   }
 
-  await reauthenticate(currentEmail, currentPassword);
+  await reauthenticate(currentEmail, currentPassword, captchaToken);
 
   const { error } = await supabase.auth.updateUser(
     { email: newEmail },
@@ -90,11 +99,13 @@ export const resendEmailChange = requestEmailChange;
  * @param email the account's email, needed to verify the current password
  * @param currentPassword the password being replaced
  * @param newPassword the password to set
+ * @param captchaToken Turnstile token for the password re-check
  */
 export const changePassword = async (
   email: string,
   currentPassword: string,
-  newPassword: string
+  newPassword: string,
+  captchaToken?: string
 ): Promise<void> => {
   if (newPassword === currentPassword) {
     throw new Error(
@@ -102,7 +113,7 @@ export const changePassword = async (
     );
   }
 
-  await reauthenticate(email, currentPassword);
+  await reauthenticate(email, currentPassword, captchaToken);
 
   const { error } = await supabase.auth.updateUser({ password: newPassword });
   if (error) throw new Error(error.message);

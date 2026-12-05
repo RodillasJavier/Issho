@@ -10,6 +10,7 @@ import type { User } from "@supabase/supabase-js";
 import { KeyRoundIcon } from "lucide-react";
 import { changePassword } from "../../services/supabase/account";
 import { isPasswordValid } from "../../utils/authValidation";
+import { useCaptcha } from "../../hooks/useCaptcha";
 import { Card } from "../ui/Card";
 import { Button } from "../ui/Button";
 import { Banner } from "../ui/Banner";
@@ -31,6 +32,7 @@ export function SecuritySection({ user }: SecuritySectionProps) {
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
+  const captcha = useCaptcha();
 
   const mismatch = confirm.length > 0 && confirm !== next;
   const canSubmit =
@@ -52,7 +54,9 @@ export function SecuritySection({ user }: SecuritySectionProps) {
 
     setSubmitting(true);
     try {
-      await changePassword(user.email ?? "", current, next);
+      await captcha.withToken((token) =>
+        changePassword(user.email ?? "", current, next, token)
+      );
       close();
       setDone(true);
     } catch (error) {
@@ -163,6 +167,8 @@ export function SecuritySection({ user }: SecuritySectionProps) {
             />
 
             <PasswordChecklist password={next} confirmPassword={confirm} />
+
+            {captcha.widget}
 
             {formError && <Banner message={formError} />}
 

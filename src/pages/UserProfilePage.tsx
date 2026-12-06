@@ -3,9 +3,11 @@
  *
  * Page to view a user's profile, anime list, and stats.
  *
- * The list is series-level: one card per franchise, or per standalone show.
- * It is fetched once and then searched, sorted, filtered and paginated in
- * memory, so none of those interactions costs a request.
+ * By default the list is series-level: one card per franchise, or per
+ * standalone show. The Series / Seasons / All toggle (`?view=`) re-derives
+ * it per season or both (see `cardsForView`). It is fetched once and then
+ * viewed, searched, sorted, filtered and paginated in memory, so none of
+ * those interactions costs a request.
  *
  * Lists are friends-only: RLS on user_anime_entries/user_franchise_entries
  * returns nothing for a stranger's profile, so the friendship check here is
@@ -33,13 +35,22 @@ import {
 import { ProfileHeader } from "../components/ProfileHeader";
 import { AnimeListStats } from "../components/AnimeListStats";
 import { ListToolbar } from "../components/ListToolbar";
+import { ListViewToggle } from "../components/ListViewToggle";
 import { ProfileListItem } from "../components/ProfileListItem";
 import { Skeleton } from "../components/ui/Skeleton";
 import { Pagination } from "../components/ui/Pagination";
 import {
   buildProfileListCards,
+  cardMatchesSearch,
+  cardsForView,
   franchiseKeysNeedingMembers,
 } from "../utils/listEntries";
+import {
+  DEFAULT_LIST_VIEW,
+  LIST_VIEW_OPTIONS,
+  isListView,
+} from "../constants/listView";
+import type { ListView } from "../constants/listView";
 import {
   DEFAULT_SORT_KEY,
   isSortKey,
@@ -66,6 +77,11 @@ export const UserProfilePage = () => {
     "filter",
     "all",
     isAnimeListFilter
+  );
+  const [view, handleViewChange] = useUrlParam<ListView>(
+    "view",
+    DEFAULT_LIST_VIEW,
+    isListView
   );
   const [sortKey, handleSortChange] = useUrlParam<SortKey>(
     "sort",
@@ -127,41 +143,44 @@ export const UserProfilePage = () => {
     [listEntries, orphanFranchises]
   );
 
-  // Stats count series, matching what the list displays
+  // The cards at the selected level. Everything below — stats, filter,
+  // search, sort, pagination — runs over these, so the tiles always count
+  // what the grid shows.
+  const viewCards = useMemo(
+    () => cardsForView(seriesCards, view),
+    [seriesCards, view]
+  );
+  const countNoun =
+    LIST_VIEW_OPTIONS.find((option) => option.key === view)?.countNoun ??
+    "series";
+
   const stats = useMemo(() => {
-    const ratings = seriesCards
+    const ratings = viewCards
       .map((card) => card.rating)
       .filter((rating): rating is number => rating != null);
     return {
-      total: seriesCards.length,
-      watching: seriesCards.filter((c) => c.status === "watching").length,
-      completed: seriesCards.filter((c) => c.status === "completed").length,
-      dropped: seriesCards.filter((c) => c.status === "dropped").length,
-      notStarted: seriesCards.filter((c) => c.status === "not_started").length,
+      total: viewCards.length,
+      watching: viewCards.filter((c) => c.status === "watching").length,
+      completed: viewCards.filter((c) => c.status === "completed").length,
+      dropped: viewCards.filter((c) => c.status === "dropped").length,
+      notStarted: viewCards.filter((c) => c.status === "not_started").length,
       avgRating:
         ratings.length > 0
           ? (ratings.reduce((sum, r) => sum + r, 0) / ratings.length).toFixed(1)
           : "N/A",
     };
-  }, [seriesCards]);
+  }, [viewCards]);
 
   // Filter, then search, then sort — all in memory over the single fetch.
   const visibleCards = useMemo(() => {
     const search = effectiveQuery.trim().toLowerCase();
-    const matched = seriesCards.filter((card) => {
-      if (activeFilter !== "all" && card.status !== activeFilter) return false;
-      if (!search) return true;
-      return (
-        card.title.toLowerCase().includes(search) ||
-        card.seasons.some(
-          (season) =>
-            season.anime?.name.toLowerCase().includes(search) ||
-            season.anime?.name_japanese?.toLowerCase().includes(search)
-        )
-      );
-    });
+    const matched = viewCards.filter(
+      (card) =>
+        (activeFilter === "all" || card.status === activeFilter) &&
+        cardMatchesSearch(card, search)
+    );
     return sortProfileCards(matched, sortKey);
-  }, [seriesCards, activeFilter, effectiveQuery, sortKey]);
+  }, [viewCards, activeFilter, effectiveQuery, sortKey]);
 
   const {
     pageNumber,
@@ -233,13 +252,19 @@ export const UserProfilePage = () => {
 
       {/* Anime List */}
       <section className="flex flex-col gap-4">
-        <div>
-          <p className="font-mono text-[10px] tracking-[0.18em] text-zinc-600 uppercase">
-            Watchlist
-          </p>
-          <h2 className="mt-1 text-2xl font-semibold text-rose-400">
-            Anime List
-          </h2>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="font-mono text-[10px] tracking-[0.18em] text-zinc-600 uppercase">
+              Watchlist
+            </p>
+            <h2 className="mt-1 text-2xl font-semibold text-rose-400">
+              Anime List
+            </h2>
+          </div>
+
+          {canViewList && seriesCards.length > 0 && (
+            <ListViewToggle view={view} onChange={handleViewChange} />
+          )}
         </div>
 
         {!canViewList ? (
@@ -263,7 +288,8 @@ export const UserProfilePage = () => {
               sortKey={sortKey}
               onSortChange={handleSortChange}
               resultCount={visibleCards.length}
-              totalCount={seriesCards.length}
+              totalCount={viewCards.length}
+              countNoun={countNoun}
               pageNumber={pageNumber}
               pageCount={pageCount}
               onPrevPage={handlePrevPage}
@@ -275,13 +301,17 @@ export const UserProfilePage = () => {
                 <SearchX aria-hidden className="size-7 text-zinc-700" />
                 <p className="mt-4 text-sm font-medium text-zinc-300">
                   {query
-                    ? `No series match "${query}"`
-                    : "Nothing in this filter yet"}
+                    ? `No ${countNoun} match "${query}"`
+                    : viewCards.length === 0
+                      ? "No individual seasons in this list yet"
+                      : "Nothing in this filter yet"}
                 </p>
                 <p className="mt-1 text-sm text-zinc-600">
                   {query
                     ? "Try a different title, or clear your search to see the whole list."
-                    : "Pick another status above to see the rest of the list."}
+                    : viewCards.length === 0
+                      ? "Everything here is tracked as a whole series. Switch to Series to see it."
+                      : "Pick another status above to see the rest of the list."}
                 </p>
                 {query && (
                   <button

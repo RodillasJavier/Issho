@@ -120,7 +120,13 @@ export const ProfileListItem = ({
         status={card.status}
         rating={card.rating}
         hintLine={
-          card.isFranchise && card.seasons.length > 0 ? (
+          card.seriesTitle ? (
+            // A season split out of its series card: in the "all" view the
+            // two sit side by side, so say which series this one belongs to.
+            <p className="mt-2 truncate text-[11px] text-rose-300/80">
+              Part of {card.seriesTitle}
+            </p>
+          ) : card.isFranchise && card.seasons.length > 0 ? (
             <p className="mt-2 text-[11px] text-zinc-500">
               {completedSeasons} / {card.seasons.length} in list completed
             </p>

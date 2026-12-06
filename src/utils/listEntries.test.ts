@@ -15,6 +15,8 @@ import {
 import type { AnimeStatus } from "../types/database.types";
 import {
   buildProfileListCards,
+  cardMatchesSearch,
+  cardsForView,
   deriveSeriesStatus,
   franchiseKeysNeedingMembers,
 } from "./listEntries";
@@ -315,5 +317,151 @@ describe("franchiseKeysNeedingMembers", () => {
         makeFranchiseListEntry({ franchise_key: 10 }),
       ])
     ).toEqual([]);
+  });
+});
+
+describe("cardsForView", () => {
+  // Dragon Ball tracked as a series still "watching", with GT dropped — the
+  // case from #50, where GT was invisible under the Dropped filter.
+  const dragonBall = (name: string, anilistId: number, status: AnimeStatus) =>
+    makeAnimeListEntry({
+      status,
+      anime: makeAnime({
+        franchise_key: 500,
+        franchise_title: "Dragon Ball",
+        name,
+        anilist_id: anilistId,
+        year: 1986 + anilistId,
+      }),
+    });
+
+  const entries = () => [
+    dragonBall("Dragon Ball", 1, "completed"),
+    dragonBall("Dragon Ball GT", 2, "dropped"),
+    makeFranchiseListEntry({ franchise_key: 500, status: "watching" }),
+    makeAnimeListEntry({
+      status: "completed",
+      anime: makeAnime({
+        franchise_key: null,
+        name: "Your Name.",
+        anilist_id: 9,
+      }),
+    }),
+    // Series-only: tracked as a whole, no seasons in the list.
+    makeFranchiseListEntry({ franchise_key: 700, status: "not_started" }),
+  ];
+
+  const cards = () =>
+    buildProfileListCards(entries(), [
+      makeFranchise({ anilist_root_id: 700, display_title: "Attack on Titan" }),
+    ]);
+
+  const titles = (list: { title: string }[]) => list.map((c) => c.title);
+
+  it("returns the series cards untouched for the series view", () => {
+    const input = cards();
+    expect(cardsForView(input, "series")).toBe(input);
+  });
+
+  it("splits series into seasons, keeps standalone shows, drops series-only rows", () => {
+    expect(titles(cardsForView(cards(), "seasons"))).toEqual([
+      "Dragon Ball",
+      "Dragon Ball GT",
+      "Your Name.",
+    ]);
+  });
+
+  it("shows each series followed by its seasons, standalone shows once", () => {
+    const all = cardsForView(cards(), "all");
+    expect(all.map((c) => [c.title, c.isFranchise])).toEqual([
+      ["Dragon Ball", true],
+      ["Dragon Ball", false],
+      ["Dragon Ball GT", false],
+      ["Your Name.", false],
+      ["Attack on Titan", true],
+    ]);
+    expect(new Set(all.map((c) => c.groupKey)).size).toBe(all.length);
+  });
+
+  it("gives a season card the season's own status, not the series'", () => {
+    const dropped = (view: "series" | "seasons" | "all") =>
+      titles(cardsForView(cards(), view).filter((c) => c.status === "dropped"));
+
+    expect(dropped("series")).toEqual([]);
+    expect(dropped("seasons")).toEqual(["Dragon Ball GT"]);
+    expect(dropped("all")).toEqual(["Dragon Ball GT"]);
+  });
+
+  it("makes season cards edit and link to the season itself", () => {
+    const gt = cardsForView(cards(), "seasons")[1];
+    expect(gt.isFranchise).toBe(false);
+    expect(gt.franchiseEntry).toBeNull();
+    expect(gt.animeId).toBe(gt.seasons[0].anime_id);
+    expect(gt.seasons).toHaveLength(1);
+  });
+
+  it("sets seriesTitle only on cards split out of a series", () => {
+    const all = cardsForView(cards(), "all");
+    expect(all.map((c) => c.seriesTitle)).toEqual([
+      null,
+      "Dragon Ball",
+      "Dragon Ball",
+      null,
+      null,
+    ]);
+  });
+});
+
+describe("cardMatchesSearch", () => {
+  // One Piece tracked season-by-season: a film whose own name never says
+  // "One Piece", alongside the TV series that does.
+  const onePiece = () =>
+    buildProfileListCards([
+      makeAnimeListEntry({
+        anime: makeAnime({
+          franchise_key: 21,
+          franchise_title: "ONE PIECE",
+          name: "ONE PIECE",
+          anilist_id: 21,
+          year: 1999,
+        }),
+      }),
+      makeAnimeListEntry({
+        anime: makeAnime({
+          franchise_key: 21,
+          franchise_title: "ONE PIECE",
+          name: "MONSTERS: 103 Mercies Dragon Damnation",
+          name_japanese: "MONSTERS 一百三情飛龍侍極",
+          anilist_id: 167404,
+          year: 2024,
+        }),
+      }),
+    ]);
+
+  const matching = (view: "series" | "seasons" | "all", search: string) =>
+    cardsForView(onePiece(), view)
+      .filter((card) => cardMatchesSearch(card, search))
+      .map((card) => card.title);
+
+  it("finds a season card by the series it belongs to", () => {
+    expect(matching("seasons", "one piece")).toEqual([
+      "ONE PIECE",
+      "MONSTERS: 103 Mercies Dragon Damnation",
+    ]);
+  });
+
+  it("finds a series card by any of its seasons", () => {
+    expect(matching("series", "damnation")).toEqual(["ONE PIECE"]);
+  });
+
+  it("matches Japanese season names", () => {
+    expect(matching("seasons", "飛龍")).toEqual([
+      "MONSTERS: 103 Mercies Dragon Damnation",
+    ]);
+  });
+
+  it("matches everything on an empty search and nothing on a miss", () => {
+    expect(matching("all", "")).toHaveLength(3);
+    expect(matching("all", "naruto")).toEqual([]);
   });
 });

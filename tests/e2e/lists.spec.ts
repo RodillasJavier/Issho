@@ -57,6 +57,39 @@ test("adds a season to the list, and the profile shows the series", async ({
   await expect(page.getByText(/^total$/i).first()).toBeVisible();
 });
 
+test("the profile's view toggle switches between series and season cards", async ({
+  page,
+}) => {
+  // Builds on the first test: carol has season one plus its seeded series
+  // row, so the series view shows one series card and the seasons view
+  // shows the season on its own (#50).
+  await signIn(page, "carol");
+  await page.goto(`/profile/${USERS.carol.username}`);
+
+  const toggle = page.getByRole("group", { name: "List view" });
+  const seriesCard = page.locator(`a[href="/series/${FRANCHISE_KEY}"]`);
+  const seasonCard = page.locator(`a[href="/anime/${SEASON_ONE_ID}"]`);
+
+  await expect(seriesCard.first()).toBeVisible({ timeout: 15_000 });
+  await expect(seasonCard).toHaveCount(0);
+
+  await toggle.getByRole("button", { name: "Seasons" }).click();
+  await expect(page).toHaveURL(/[?&]view=seasons/);
+  await expect(seasonCard.first()).toBeVisible();
+  await expect(seriesCard).toHaveCount(0);
+  await expect(page.getByText(/^Part of /).first()).toBeVisible();
+
+  await toggle.getByRole("button", { name: "All" }).click();
+  await expect(page).toHaveURL(/[?&]view=all/);
+  await expect(seriesCard.first()).toBeVisible();
+  await expect(seasonCard.first()).toBeVisible();
+
+  // The default view is absent from the URL rather than spelled out.
+  await toggle.getByRole("button", { name: "Series" }).click();
+  await expect(page).not.toHaveURL(/[?&]view=/);
+  await expect(seasonCard).toHaveCount(0);
+});
+
 test("the seeded series row makes the series page show it as tracked", async ({
   page,
 }) => {

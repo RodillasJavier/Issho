@@ -34,10 +34,14 @@ test("adds a season to the list, and the profile shows the series", async ({
   await page.getByRole("button", { name: "+ Add to list" }).click();
   await page.getByRole("button", { name: "Watching", exact: true }).click();
 
-  // The trigger becomes the current status once the write lands.
-  await expect(page.getByRole("button", { name: /Watching/ })).toBeVisible({
-    timeout: 15_000,
-  });
+  // The add CTA only gives way to the status trigger once the write lands
+  // and the entry refetches. Waiting on a /Watching/ button instead matched
+  // the still-open picker option immediately, so the goto below cancelled
+  // the write and every later test ran against an empty list.
+  await expect(page.getByRole("button", { name: "+ Add to list" })).toHaveCount(
+    0,
+    { timeout: 15_000 }
+  );
 
   // ...and the profile reflects it. Asserted on the stat rather than the card
   // title: a card's headline comes from `franchiseDisplayTitle`, which

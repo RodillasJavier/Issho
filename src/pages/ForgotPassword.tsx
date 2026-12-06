@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { MailCheckIcon, ArrowLeftIcon } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { useResendableAction } from "../hooks/useResendableAction";
+import { useCaptcha } from "../hooks/useCaptcha";
 import { AuthLayout } from "../components/auth/AuthLayout";
 import { AuthStatusCard } from "../components/auth/AuthStatusCard";
 import { TextField } from "../components/ui/TextField";
@@ -13,6 +14,7 @@ import { EMAIL_RE } from "../utils/authValidation";
 
 export const ForgotPassword = () => {
   const { resetPasswordForEmail } = useAuth();
+  const captcha = useCaptcha();
 
   const [email, setEmail] = useState("");
   const [fieldError, setFieldError] = useState<string | undefined>();
@@ -21,7 +23,9 @@ export const ForgotPassword = () => {
   const [sent, setSent] = useState(false);
 
   const sendResetLink = async () => {
-    const { error } = await resetPasswordForEmail(email);
+    const { error } = await captcha.withToken((token) =>
+      resetPasswordForEmail(email, token)
+    );
     if (error) {
       setFormError(error.message);
       return false;
@@ -66,6 +70,7 @@ export const ForgotPassword = () => {
                   : "Resend reset link"}
               </Button>
               {formError && <p className="text-sm text-danger">{formError}</p>}
+              {captcha.widget}
             </>
           }
           footer={
@@ -109,6 +114,7 @@ export const ForgotPassword = () => {
           onChange={(e) => setEmail(e.target.value)}
           error={fieldError}
         />
+        {captcha.widget}
         <Button type="submit" loading={loading} fullWidth>
           {loading ? "Sending link…" : "Send reset link"}
         </Button>

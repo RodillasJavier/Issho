@@ -4,9 +4,8 @@
  * App-wide pagination control: prev/next buttons around a "Page X / Y"
  * indicator. Used identically at the top and bottom of every paginated
  * list — same instance, no compact/dense variant — so pagination looks the
- * same on every page of the app. Purely presentational: callers own the
- * page-state useState and any reset/clamp logic, and pass `pageCount`
- * already computed from data they have.
+ * same on every page of the app. Purely presentational: the page state,
+ * clamping and `pageCount` come from `useUrlPage`, which callers wire in.
  */
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "./Button";

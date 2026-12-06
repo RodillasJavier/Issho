@@ -17,21 +17,26 @@ export interface AuthContextType {
    * `signInWithEmail` and friends, which report their own errors.
    */
   initializing: boolean;
+  /** `captchaToken` comes from `useCaptcha`; see that hook for when it's needed. */
   signInWithEmail: (
     email: string,
-    password: string
+    password: string,
+    captchaToken?: string
   ) => Promise<{ data: AuthResponse["data"]; error: AuthError | null }>;
   signUpWithEmail: (
     email: string,
-    password: string
+    password: string,
+    captchaToken?: string
   ) => Promise<{ data: AuthResponse["data"]; error: AuthError | null }>;
   signOut: () => Promise<void>;
   resetPasswordForEmail: (
-    email: string
+    email: string,
+    captchaToken?: string
   ) => Promise<{ error: AuthError | null }>;
   updatePassword: (password: string) => Promise<{ error: AuthError | null }>;
   resendConfirmationEmail: (
-    email: string
+    email: string,
+    captchaToken?: string
   ) => Promise<{ error: AuthError | null }>;
 }
 

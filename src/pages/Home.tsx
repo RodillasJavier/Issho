@@ -1,16 +1,23 @@
 /* src/pages/Home.tsx */
-import { useState } from "react";
 import { Link } from "react-router";
 import { EntryList } from "../components/EntryList";
 import { PublicFeed } from "../components/PublicFeed";
 import { ActivityFilterTabs } from "../components/ActivityFilterTabs";
+import { isActivityFilter } from "../constants/activityFilters";
 import type { ActivityFilter } from "../constants/activityFilters";
 import { useAuth } from "../hooks/useAuth";
+import { useUrlParam } from "../hooks/useUrlParam";
 import { cn } from "../styles/tokens";
 
 export const Home = () => {
   const { user, initializing } = useAuth();
-  const [filter, setFilter] = useState<ActivityFilter>("all");
+  // In the URL (with EntryList's page) so Back from an entry restores the
+  // feed the viewer left (#51).
+  const [filter, setFilter] = useUrlParam<ActivityFilter>(
+    "filter",
+    "all",
+    isActivityFilter
+  );
 
   // Which feed this page is depends entirely on the session, so nothing
   // auth-dependent renders until it lands. Guessing wrong would swap the

@@ -5,6 +5,7 @@ import { MailCheckIcon, ArrowLeftIcon } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { useRedirectIfAuthenticated } from "../hooks/useRedirectIfAuthenticated";
 import { useResendableAction } from "../hooks/useResendableAction";
+import { useCaptcha } from "../hooks/useCaptcha";
 import { AuthLayout } from "../components/auth/AuthLayout";
 import { AuthStatusCard } from "../components/auth/AuthStatusCard";
 import { TextField } from "../components/ui/TextField";
@@ -21,6 +22,7 @@ export const SignUp = () => {
   const navigate = useNavigate();
   const { signUpWithEmail, resendConfirmationEmail } = useAuth();
   useRedirectIfAuthenticated();
+  const captcha = useCaptcha();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -37,7 +39,9 @@ export const SignUp = () => {
 
   const { resendState, resend: handleResend } = useResendableAction(
     async () => {
-      const { error } = await resendConfirmationEmail(email);
+      const { error } = await captcha.withToken((token) =>
+        resendConfirmationEmail(email, token)
+      );
       if (error) {
         setResendError(error.message);
         return false;
@@ -64,7 +68,9 @@ export const SignUp = () => {
     if (!validate()) return;
 
     setLoading(true);
-    const { data, error } = await signUpWithEmail(email, password);
+    const { data, error } = await captcha.withToken((token) =>
+      signUpWithEmail(email, password, token)
+    );
 
     if (error) {
       setFormError(error.message);
@@ -98,6 +104,7 @@ export const SignUp = () => {
               {resendError && (
                 <p className="text-sm text-danger">{resendError}</p>
               )}
+              {captcha.widget}
             </>
           }
           footer={
@@ -115,8 +122,9 @@ export const SignUp = () => {
             <span className="font-semibold text-white">{email}</span>.
           </p>
           <p className="mt-2 text-sm text-content-muted">
-            Click the link in that email to activate your account. Be sure to
-            check your spam folder if you don&apos;t see it.
+            Click the link in that email to activate your account. It can take a
+            minute to arrive, so check your spam folder if you don&apos;t see
+            it.
           </p>
         </AuthStatusCard>
       </AuthLayout>
@@ -169,6 +177,7 @@ export const SignUp = () => {
           error={fieldErrors.confirm}
         />
         <PasswordChecklist password={password} confirmPassword={confirm} />
+        {captcha.widget}
         <Button
           type="submit"
           loading={loading}

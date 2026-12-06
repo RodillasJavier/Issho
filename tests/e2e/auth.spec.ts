@@ -6,7 +6,7 @@
  * a cold load.
  */
 import { expect, test } from "@playwright/test";
-import { PASSWORD, SEED, USERS, signIn } from "./helpers";
+import { PASSWORD, SEED, USERS, latestEmailTo, signIn } from "./helpers";
 
 test("signs in and lands on the feed", async ({ page }) => {
   await signIn(page, "alice");
@@ -86,8 +86,9 @@ test("shows the anonymous public feed to a logged-out visitor", async ({
   }
 });
 
-test("signs up a new account and asks for email confirmation", async ({
+test("signs up a new account and sends a working confirmation email", async ({
   page,
+  request,
 }) => {
   const email = `new-${Date.now()}@example.test`;
 
@@ -100,6 +101,24 @@ test("signs up a new account and asks for email confirmation", async ({
   await expect(
     page.getByRole("heading", { name: "Confirm your email" })
   ).toBeVisible({ timeout: 15_000 });
+
+  // The branded template from supabase/templates/, not Supabase's stock one
+  // (issue #53), loaded through config.toml's [auth.email.template.*].
+  const mail = await latestEmailTo(request, email);
+  expect(mail.Subject).toBe("Confirm your email for Issho");
+  expect(mail.HTML).toContain(email);
+
+  // The button's link must actually confirm the account. Checked at the HTTP
+  // level: GoTrue redirects to the site_url with a session, and the local
+  // site_url isn't this test's dev server, so following it in the browser
+  // would land nowhere.
+  const href = mail.HTML.match(/href="([^"]*\/auth\/v1\/verify[^"]*)"/)?.[1];
+  expect(href).toBeDefined();
+  const verify = await request.get(href!.replaceAll("&amp;", "&"), {
+    maxRedirects: 0,
+  });
+  expect(verify.status()).toBe(303);
+  expect(verify.headers()["location"]).toContain("access_token=");
 });
 
 test("does not leak a non-friend's entry into the signed-in feed", async ({

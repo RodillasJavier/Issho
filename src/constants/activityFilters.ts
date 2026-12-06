@@ -9,6 +9,8 @@
  * their own — not a global feed. Nothing in this app shows the activity of
  * people you aren't friends with.
  */
+import { isOneOf } from "../utils/enumGuard";
+
 export type ActivityFilter = "all" | "friends" | "mine";
 
 export const ACTIVITY_FILTERS: { value: ActivityFilter; label: string }[] = [
@@ -16,3 +18,8 @@ export const ACTIVITY_FILTERS: { value: ActivityFilter; label: string }[] = [
   { value: "friends", label: "Friends" },
   { value: "mine", label: "You" },
 ];
+
+/** Restores the filter from Home's `?filter=` param. */
+export const isActivityFilter = isOneOf<ActivityFilter>(
+  ACTIVITY_FILTERS.map((option) => option.value)
+);

@@ -239,7 +239,7 @@ const seasonCard = (
       // `s:` so it never collides with the series card's `f:` key in "all".
       groupKey: `s:${season.id}`,
       franchiseKey: series.franchiseKey,
-      title: season.anime?.name ?? series.title,
+      title: series.title,
       entries: [season],
     },
     null
@@ -279,9 +279,11 @@ export const cardsForView = (
 
 /**
  * Whether a card matches the profile's list search: its own title, any
- * season in it (English or Japanese name), or — for a season split out of a
- * series — that series' title, so "One Piece" still finds its films and
- * specials in the season-level views.
+ * season in it (English or Japanese name, or its franchise's stored title),
+ * or — for a season split out of a series — that series' display title, so
+ * "One Piece" still finds its films and specials in the season-level views.
+ * Both titles are checked because the display title can differ from the
+ * stored franchise_title.
  *
  * @param card the card to test
  * @param search the query, already trimmed and lower-cased; empty matches all
@@ -298,7 +300,10 @@ export const cardMatchesSearch = (
     card.seasons.some(
       (season) =>
         season.anime?.name.toLowerCase().includes(search) ||
-        season.anime?.name_japanese?.toLowerCase().includes(search)
+        season.anime?.name_japanese?.toLowerCase().includes(search) ||
+        // A season tracked on its own (no series row, so never split and
+        // given no seriesTitle) still belongs to its franchise.
+        season.anime?.franchise_title?.toLowerCase().includes(search)
     )
   );
 };

@@ -13,6 +13,7 @@ import {
   makeFranchiseListEntry,
 } from "../test/factories";
 import type { AnimeStatus } from "../types/database.types";
+import type { ListView } from "../constants/listView";
 import {
   buildProfileListCards,
   cardMatchesSearch,
@@ -384,7 +385,7 @@ describe("cardsForView", () => {
   });
 
   it("gives a season card the season's own status, not the series'", () => {
-    const dropped = (view: "series" | "seasons" | "all") =>
+    const dropped = (view: ListView) =>
       titles(cardsForView(cards(), view).filter((c) => c.status === "dropped"));
 
     expect(dropped("series")).toEqual([]);
@@ -438,7 +439,7 @@ describe("cardMatchesSearch", () => {
       }),
     ]);
 
-  const matching = (view: "series" | "seasons" | "all", search: string) =>
+  const matching = (view: ListView, search: string) =>
     cardsForView(onePiece(), view)
       .filter((card) => cardMatchesSearch(card, search))
       .map((card) => card.title);
@@ -458,6 +459,29 @@ describe("cardMatchesSearch", () => {
     expect(matching("seasons", "飛龍")).toEqual([
       "MONSTERS: 103 Mercies Dragon Damnation",
     ]);
+  });
+
+  it("finds a season tracked alone by its franchise's title", () => {
+    // No series row and nothing else of the franchise listed, so the card is
+    // never split and carries no seriesTitle — only franchise_title links it.
+    const [film] = buildProfileListCards([
+      makeAnimeListEntry({
+        anime: makeAnime({
+          franchise_key: 21,
+          franchise_title: "ONE PIECE",
+          name: "One Piece Film: Red",
+          anilist_id: 141902,
+        }),
+      }),
+    ]);
+    expect(film.seriesTitle).toBeNull();
+    expect(cardMatchesSearch(film, "one piece")).toBe(true);
+    expect(
+      cardMatchesSearch(
+        { ...film, title: "Film: Red", seasons: [] },
+        "one piece"
+      )
+    ).toBe(false);
   });
 
   it("matches everything on an empty search and nothing on a miss", () => {

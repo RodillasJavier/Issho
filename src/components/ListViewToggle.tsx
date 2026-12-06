@@ -5,7 +5,7 @@
  * which level of card the list (and its stat tiles) shows; nothing here
  * refetches — the caller derives every view from the one fetch.
  */
-import { LIST_VIEW_OPTIONS } from "../constants/listView";
+import { LIST_VIEW_COPY, LIST_VIEWS } from "../constants/listView";
 import type { ListView } from "../constants/listView";
 
 // #region Types
@@ -22,21 +22,21 @@ export const ListViewToggle = ({ view, onChange }: ListViewToggleProps) => (
     aria-label="List view"
     className="inline-flex h-9 w-fit items-center gap-0.5 rounded-lg border border-zinc-800 bg-zinc-950 p-0.5"
   >
-    {LIST_VIEW_OPTIONS.map((option) => {
-      const active = option.key === view;
+    {LIST_VIEWS.map((option) => {
+      const active = option === view;
       return (
         <button
-          key={option.key}
+          key={option}
           type="button"
           aria-pressed={active}
-          onClick={() => onChange(option.key)}
+          onClick={() => onChange(option)}
           className={`h-7 cursor-pointer rounded-md px-3 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 ${
             active
               ? "bg-zinc-800 text-white shadow-sm"
               : "text-zinc-400 hover:text-zinc-100"
           }`}
         >
-          {option.label}
+          {LIST_VIEW_COPY[option].label}
         </button>
       );
     })}

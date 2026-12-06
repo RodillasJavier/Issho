@@ -47,8 +47,8 @@ import {
 } from "../utils/listEntries";
 import {
   DEFAULT_LIST_VIEW,
-  LIST_VIEW_OPTIONS,
   isListView,
+  listViewNoun,
 } from "../constants/listView";
 import type { ListView } from "../constants/listView";
 import {
@@ -106,7 +106,7 @@ export const UserProfilePage = () => {
   });
   const isOwnProfile = user?.id === profile?.id;
 
-  const { data: friendshipStatus } = useQuery({
+  const { data: friendshipStatus, isLoading: friendshipLoading } = useQuery({
     queryKey: ["friendshipStatus", user?.id, profile?.id],
     queryFn: () => getFriendshipStatus(profile!.id),
     enabled: !!user && !!profile?.id && !isOwnProfile,
@@ -117,8 +117,16 @@ export const UserProfilePage = () => {
   // decides which message to show, so it doesn't gate the queries below
   // (that would serialize them behind friendshipStatus for no real benefit).
   const canViewList = isOwnProfile || !!friendshipStatus?.isFriend;
+  // Until auth and the friendship check settle, canViewList is false for a
+  // list we may well be allowed to see. Treat that as loading rather than
+  // flashing "private" (or popping the toggle in a beat after the heading).
+  const accessPending = initializing || (!isOwnProfile && friendshipLoading);
 
-  const { data: listEntries, isLoading: listLoading } = useQuery({
+  const {
+    data: listEntries,
+    isLoading: listLoading,
+    error: listError,
+  } = useQuery({
     queryKey: userListQueryKey(profile?.id),
     queryFn: () => fetchUserListEntries(profile!.id),
     enabled: !!profile?.id,
@@ -150,9 +158,7 @@ export const UserProfilePage = () => {
     () => cardsForView(seriesCards, view),
     [seriesCards, view]
   );
-  const countNoun =
-    LIST_VIEW_OPTIONS.find((option) => option.key === view)?.countNoun ??
-    "series";
+  const countNoun = listViewNoun(view, viewCards.length);
 
   const stats = useMemo(() => {
     const ratings = viewCards
@@ -171,16 +177,20 @@ export const UserProfilePage = () => {
     };
   }, [viewCards]);
 
+  // The settled query, trimmed: what the list is filtered by, and what the
+  // empty state quotes back.
+  const searchTerm = effectiveQuery.trim();
+
   // Filter, then search, then sort — all in memory over the single fetch.
   const visibleCards = useMemo(() => {
-    const search = effectiveQuery.trim().toLowerCase();
+    const search = searchTerm.toLowerCase();
     const matched = viewCards.filter(
       (card) =>
         (activeFilter === "all" || card.status === activeFilter) &&
         cardMatchesSearch(card, search)
     );
     return sortProfileCards(matched, sortKey);
-  }, [viewCards, activeFilter, effectiveQuery, sortKey]);
+  }, [viewCards, activeFilter, searchTerm, sortKey]);
 
   const {
     pageNumber,
@@ -219,6 +229,26 @@ export const UserProfilePage = () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  // Copy for an empty page of results. A view with no cards at all can only
+  // be Seasons — the toggle is hidden while the list itself is empty — and
+  // means everything is tracked at the series level.
+  // Quotes the settled query — the one the list was actually filtered by —
+  // not the search box, which runs ahead of it while typing.
+  const emptyState = searchTerm
+    ? {
+        title: `No ${listViewNoun(view, 0)} match "${searchTerm}"`,
+        hint: "Try a different title, or clear your search to see the whole list.",
+      }
+    : viewCards.length === 0
+      ? {
+          title: "No individual seasons in this list yet",
+          hint: "Everything here is tracked as a whole series. Switch to Series to see it.",
+        }
+      : {
+          title: "Nothing in this filter yet",
+          hint: "Pick another status above to see the rest of the list.",
+        };
+
   // #endregion Component Logic
 
   // #region Render
@@ -241,7 +271,7 @@ export const UserProfilePage = () => {
         canViewFriends={!initializing && !!user}
       />
 
-      {/* Stats Cards (series-level) */}
+      {/* Stats Cards (count the selected view's cards) */}
       {canViewList && listEntries && (
         <AnimeListStats
           stats={stats}
@@ -262,12 +292,18 @@ export const UserProfilePage = () => {
             </h2>
           </div>
 
-          {canViewList && seriesCards.length > 0 && (
+          {/* Shown while access or the list is still loading, so it appears
+              with the heading rather than a beat later; hidden for a private,
+              failed or genuinely empty list. */}
+          {(accessPending ||
+            (canViewList && (listLoading || seriesCards.length > 0))) && (
             <ListViewToggle view={view} onChange={handleViewChange} />
           )}
         </div>
 
-        {!canViewList ? (
+        {accessPending ? (
+          <ListGridSkeleton />
+        ) : !canViewList ? (
           <div className="flex flex-col items-center gap-3 rounded-xl border border-zinc-800 bg-[#0c0c0f] px-4 py-12 text-center">
             <p className="text-lg text-zinc-400">This list is private</p>
             <p className="max-w-md text-sm text-zinc-500">
@@ -278,6 +314,10 @@ export const UserProfilePage = () => {
           </div>
         ) : listLoading ? (
           <ListGridSkeleton />
+        ) : listError ? (
+          <div className="text-zinc-400">
+            Couldn't load this list. Refresh the page to try again.
+          </div>
         ) : seriesCards.length === 0 ? (
           <div className="text-zinc-400">No anime in list yet</div>
         ) : (
@@ -300,19 +340,9 @@ export const UserProfilePage = () => {
               <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-800 px-6 py-16 text-center">
                 <SearchX aria-hidden className="size-7 text-zinc-700" />
                 <p className="mt-4 text-sm font-medium text-zinc-300">
-                  {query
-                    ? `No ${countNoun} match "${query}"`
-                    : viewCards.length === 0
-                      ? "No individual seasons in this list yet"
-                      : "Nothing in this filter yet"}
+                  {emptyState.title}
                 </p>
-                <p className="mt-1 text-sm text-zinc-600">
-                  {query
-                    ? "Try a different title, or clear your search to see the whole list."
-                    : viewCards.length === 0
-                      ? "Everything here is tracked as a whole series. Switch to Series to see it."
-                      : "Pick another status above to see the rest of the list."}
-                </p>
+                <p className="mt-1 text-sm text-zinc-600">{emptyState.hint}</p>
                 {query && (
                   <button
                     type="button"

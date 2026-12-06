@@ -16,6 +16,7 @@ import {
   resendEmailChange,
 } from "../../services/supabase/account";
 import { useResendableAction } from "../../hooks/useResendableAction";
+import { useCaptcha } from "../../hooks/useCaptcha";
 import { EMAIL_RE } from "../../utils/authValidation";
 import type { Profile } from "../../types/database.types";
 import { Card } from "../ui/Card";
@@ -38,6 +39,7 @@ export function AccountSection({ user, profile }: AccountSectionProps) {
   const [fieldError, setFieldError] = useState<string | undefined>();
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const captcha = useCaptcha();
 
   const currentEmail = user.email ?? "";
   // Supabase writes the in-flight address onto the session user, so this
@@ -47,7 +49,9 @@ export function AccountSection({ user, profile }: AccountSectionProps) {
   const { resendState, resend } = useResendableAction(async () => {
     if (!pendingEmail) return false;
     try {
-      await resendEmailChange(currentEmail, password, pendingEmail);
+      await captcha.withToken((token) =>
+        resendEmailChange(currentEmail, password, pendingEmail, token)
+      );
       setFormError("");
       return true;
     } catch (error) {
@@ -83,7 +87,9 @@ export function AccountSection({ user, profile }: AccountSectionProps) {
 
     setSubmitting(true);
     try {
-      await requestEmailChange(currentEmail, password, newEmail);
+      await captcha.withToken((token) =>
+        requestEmailChange(currentEmail, password, newEmail, token)
+      );
       close();
     } catch (error) {
       setFormError(
@@ -160,6 +166,7 @@ export function AccountSection({ user, profile }: AccountSectionProps) {
                 onChange={(event) => setPassword(event.target.value)}
                 hint="Needed again to resend the link."
               />
+              {captcha.widget}
               {formError && <Banner message={formError} />}
               <Button
                 size="sm"
@@ -208,6 +215,7 @@ export function AccountSection({ user, profile }: AccountSectionProps) {
                     onChange={(event) => setPassword(event.target.value)}
                     hint="Required to confirm it's really you."
                   />
+                  {captcha.widget}
 
                   {formError && <Banner message={formError} />}
 

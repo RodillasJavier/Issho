@@ -57,6 +57,9 @@ export default defineConfig({
     env: {
       VITE_SUPABASE_URL: LOCAL_SUPABASE_URL,
       VITE_SUPABASE_ANON_KEY: LOCAL_ANON_KEY,
+      // The local stack has CAPTCHA off; blank this so a production site key
+      // in a developer's `.env` can't put a real Turnstile widget in the way.
+      VITE_TURNSTILE_SITE_KEY: "",
     },
   },
 });

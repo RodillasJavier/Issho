@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router";
 import { useAuth } from "../hooks/useAuth";
 import { useRedirectIfAuthenticated } from "../hooks/useRedirectIfAuthenticated";
 import { useResendableAction } from "../hooks/useResendableAction";
+import { useCaptcha } from "../hooks/useCaptcha";
 import { AuthLayout } from "../components/auth/AuthLayout";
 import { TextField } from "../components/ui/TextField";
 import { Button } from "../components/ui/Button";
@@ -15,6 +16,7 @@ export const SignIn = () => {
   const navigate = useNavigate();
   const { signInWithEmail, resendConfirmationEmail } = useAuth();
   useRedirectIfAuthenticated();
+  const captcha = useCaptcha();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -33,7 +35,9 @@ export const SignIn = () => {
     resend: handleResend,
     reset: resetResend,
   } = useResendableAction(async () => {
-    const { error } = await resendConfirmationEmail(email);
+    const { error } = await captcha.withToken((token) =>
+      resendConfirmationEmail(email, token)
+    );
     if (error) {
       setAuthError({ message: error.message, code: "email_not_confirmed" });
       return false;
@@ -57,7 +61,9 @@ export const SignIn = () => {
     if (!validate()) return;
 
     setLoading(true);
-    const { error } = await signInWithEmail(email, password);
+    const { error } = await captcha.withToken((token) =>
+      signInWithEmail(email, password, token)
+    );
 
     if (error) {
       setAuthError({ message: error.message, code: error.code });
@@ -119,6 +125,8 @@ export const SignIn = () => {
             error={fieldErrors.password}
           />
         </div>
+
+        {captcha.widget}
 
         <div className="pt-3">
           <Button type="submit" loading={loading} fullWidth>

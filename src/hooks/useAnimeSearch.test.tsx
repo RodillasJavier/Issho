@@ -34,6 +34,8 @@ const catalog = [
   makeAnime({ name: "Cooking Show", description: "Not about shingeki" }),
 ];
 
+// The real client needs VITE_SUPABASE_ANON_KEY, which CI doesn't set.
+vi.mock("../supabase-client", () => ({ default: {} }));
 vi.mock("../services/supabase/anime", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../services/supabase/anime")>()),
   fetchAllAnime: vi.fn(async () => catalog),

@@ -15,6 +15,8 @@ import { useOpenSuggestion } from "./useOpenSuggestion";
 import type { Anime } from "../types/database.types";
 import type { SearchSuggestion } from "../utils/searchSuggestions";
 
+// The real client needs VITE_SUPABASE_ANON_KEY, which CI doesn't set.
+vi.mock("../supabase-client", () => ({ default: {} }));
 const importAnimeFromAniList = vi.fn<(id: number) => Promise<Anime>>();
 vi.mock("../api/animeImport", () => ({
   importAnimeFromAniList: (id: number) => importAnimeFromAniList(id),

@@ -7,7 +7,7 @@
  * that belongs to the previous filter.
  */
 import { describe, expect, it } from "vitest";
-import { screen } from "@testing-library/react";
+import { cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { isOneOf } from "../utils/enumGuard";
@@ -57,5 +57,31 @@ describe("useUrlParam", () => {
 
     await user.click(screen.getByRole("button", { name }));
     expect(location.search).toBe(route);
+  });
+
+  it("with keepPage and a fallback, keeps page and reads the fallback when absent", async () => {
+    const user = userEvent.setup();
+    const LayoutProbe = () => {
+      const [color, setColor] = useUrlParam<Color>("color", "red", isColor, {
+        keepPage: true,
+        fallback: "blue",
+      });
+      return (
+        <>
+          <p>{color}</p>
+          <button onClick={() => setColor("red")}>red</button>
+        </>
+      );
+    };
+    renderWithProviders(<LayoutProbe />, { route: "/?page=3" });
+    expect(screen.getByRole("paragraph")).toHaveTextContent("blue");
+    cleanup();
+
+    // The default is still written as an absent param, and page survives.
+    const { location } = renderWithProviders(<LayoutProbe />, {
+      route: "/?color=blue&page=3",
+    });
+    await user.click(screen.getByRole("button", { name: "red" }));
+    expect(location.search).toBe("?page=3");
   });
 });

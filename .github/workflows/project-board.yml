@@ -1,34 +1,53 @@
 name: Project board
 
-# Every PR lives in either "In Review" or "Done" on the Issho project board.
-# "Done" is handled by the board's own built-in workflows ("Pull request
-# merged", "Item closed"); GitHub has no built-in trigger for a PR being
-# *opened*, so this fills that gap.
+# Every PR lives in either "In Review" or "Done" on the Issho project board,
+# and so do the issues it closes: an issue whose PR is in review is in review
+# too. "Done" is handled by the board's own built-in workflows ("Pull request
+# merged", "Item closed"; a merged PR's `Closes #N` closes the issue).
+# GitHub has no built-in trigger for a PR being *opened*, so this fills that
+# gap.
+#
+# `edited` is there for issues linked after the PR was opened, by adding
+# `Closes #N` to the description. An issue linked only through the PR's
+# Development sidebar fires no PR event, so it isn't picked up until the next
+# edit. Use the closing keyword (CLAUDE.md asks for it anyway).
 #
 # Drafts are included on purpose: an open PR is up for review, draft or not.
 on:
   pull_request:
-    types: [opened, reopened]
+    types: [opened, reopened, edited]
 
-# The job talks to the board with PROJECT_TOKEN, not GITHUB_TOKEN — the default
-# token can't reach a user-owned Project. It needs nothing from this repo.
-permissions: {}
+# Board writes go through PROJECT_TOKEN, not GITHUB_TOKEN, because the default
+# token can't reach a user-owned Project. GITHUB_TOKEN only reads which issues
+# the PR closes.
+permissions:
+  pull-requests: read
+  issues: read
 
 jobs:
   in-review:
-    name: Move PR to In Review
+    name: Move PR and its issues to In Review
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     # Secrets aren't exposed to fork PRs, so the job could only fail there.
     # Dependabot PRs pass this check but get no Actions secrets either; they
     # hit the empty-token warning below unless PROJECT_TOKEN is also added as
     # a Dependabot secret.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # `edited` also fires on closed PRs; without the state check, adding
+    # screenshots to a merged PR would pull it from Done back to In Review.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.state == 'open'
 
     steps:
       - name: Set board status
         env:
           GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          REPO_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event.action }}
+          REPO_OWNER: ${{ github.repository_owner }}
+          REPO_NAME: ${{ github.event.repository.name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_URL: ${{ github.event.pull_request.html_url }}
           PR_NODE_ID: ${{ github.event.pull_request.node_id }}
           # IDs from `gh project field-list 1 --owner RodillasJavier`. They
@@ -42,22 +61,18 @@ jobs:
             exit 0
           fi
 
-          # Idempotent: returns the existing item if "Auto-add to project"
-          # already put the PR on the board. Adds by node ID rather than
-          # `gh project item-add --owner`, whose user-vs-org owner lookup fails
-          # with "unknown owner type" under the PAT.
-          item_id=$(gh api graphql \
-            -f query='mutation($project: ID!, $content: ID!) {
-              addProjectV2ItemById(input: { projectId: $project, contentId: $content }) { item { id } } }' \
-            -f project="$PROJECT_ID" -f content="$PR_NODE_ID" \
-            --jq '.data.addProjectV2ItemById.item.id')
-
-          # The built-in "Item added to project" workflow sets new items to
-          # Todo, and it can fire after this step. Restrict it to issues in the
-          # board's Workflows settings; the wait is a safety margin in case
-          # it still runs on PRs. The read-back below catches it if it lands
-          # later anyway.
-          sleep 30
+          # Idempotent: returns the existing item if the content is already on
+          # the board (e.g. "Auto-add to project" got there first). Adds by
+          # node ID rather than `gh project item-add --owner`, whose
+          # user-vs-org owner lookup fails with "unknown owner type" under the
+          # PAT.
+          add_item() {
+            gh api graphql \
+              -f query='mutation($project: ID!, $content: ID!) {
+                addProjectV2ItemById(input: { projectId: $project, contentId: $content }) { item { id } } }' \
+              -f project="$PROJECT_ID" -f content="$1" \
+              --jq '.data.addProjectV2ItemById.item.id'
+          }
 
           # Raw mutation selecting only the item ID: `gh project item-edit`
           # also fetches the item's content, which needs read:org and
@@ -67,7 +82,7 @@ jobs:
               -f query='mutation($project: ID!, $item: ID!, $field: ID!, $option: String!) {
                 updateProjectV2ItemFieldValue(input: { projectId: $project, itemId: $item,
                   fieldId: $field, value: { singleSelectOptionId: $option } }) { projectV2Item { id } } }' \
-              -f project="$PROJECT_ID" -f item="$item_id" \
+              -f project="$PROJECT_ID" -f item="$1" \
               -f field="$STATUS_FIELD_ID" -f option="$IN_REVIEW_OPTION_ID" > /dev/null
           }
 
@@ -77,19 +92,56 @@ jobs:
               -f query='query($id: ID!) { node(id: $id) { ... on ProjectV2Item {
                 fieldValues(first: 50) { nodes { ... on ProjectV2ItemFieldSingleSelectValue {
                   optionId field { ... on ProjectV2SingleSelectField { id } } } } } } } }' \
-              -f id="$item_id" \
+              -f id="$1" \
               --jq ".data.node.fieldValues.nodes[] | select(.field.id == \"$STATUS_FIELD_ID\") | .optionId"
           }
 
-          for attempt in 1 2; do
-            set_status
-            sleep 15
-            if [ "$(current_status)" = "$IN_REVIEW_OPTION_ID" ]; then
-              echo "Moved $PR_URL to In Review."
-              exit 0
-            fi
-            echo "::warning::Status was overwritten after attempt $attempt."
-          done
+          # The built-in "Item added to project" workflow sets new items to
+          # Todo, and it can land after our write. It should be limited to
+          # issues in the board's Workflows settings, but an issue this PR
+          # closes can still be newly added here, so every write is read back
+          # and retried once.
+          move_to_in_review() {
+            local content_id="$1" label="$2" item_id attempt
+            item_id=$(add_item "$content_id")
+            for attempt in 1 2; do
+              set_status "$item_id"
+              sleep 15
+              if [ "$(current_status "$item_id")" = "$IN_REVIEW_OPTION_ID" ]; then
+                echo "Moved $label to In Review."
+                return 0
+              fi
+              echo "::warning::$label: status was overwritten after attempt $attempt."
+            done
+            echo "::error::$label: status keeps being overwritten; check that the board's \"Item added to project\" workflow is limited to issues."
+            return 1
+          }
 
-          echo "::error::Status keeps being overwritten; check that the board's \"Item added to project\" workflow is limited to issues."
-          exit 1
+          # On open, give "Auto-add to project" a head start so it doesn't add
+          # the PR again after us. By `edited` the PR is long since on the board.
+          if [ "$EVENT" != "edited" ]; then
+            sleep 30
+          fi
+
+          failed=0
+          move_to_in_review "$PR_NODE_ID" "$PR_URL" || failed=1
+
+          # Only open issues: a closed one is Done and stays there.
+          issues=$(GH_TOKEN="$REPO_TOKEN" gh api graphql \
+            -f query='query($owner: String!, $name: String!, $number: Int!) {
+              repository(owner: $owner, name: $name) { pullRequest(number: $number) {
+                closingIssuesReferences(first: 20) { nodes { id number state } } } } }' \
+            -f owner="$REPO_OWNER" -f name="$REPO_NAME" -F number="$PR_NUMBER" \
+            --jq '.data.repository.pullRequest.closingIssuesReferences.nodes[]
+              | select(.state == "OPEN") | "\(.id) \(.number)"')
+
+          if [ -z "$issues" ]; then
+            echo "::notice::$PR_URL closes no open issue; nothing to sync."
+          fi
+
+          while read -r issue_id issue_number; do
+            [ -n "$issue_id" ] || continue
+            move_to_in_review "$issue_id" "issue #$issue_number" || failed=1
+          done <<< "$issues"
+
+          exit "$failed"

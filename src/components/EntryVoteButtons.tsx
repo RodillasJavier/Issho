@@ -11,6 +11,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ThumbsDown, ThumbsUp } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { castVote } from "../services/supabase/votes";
+import { getReactionLabels } from "../constants/entryTypes";
 import {
   applyVoteToEntriesCache,
   entriesQueryKey,
@@ -61,6 +62,10 @@ export const EntryVoteButtons = ({ entry }: EntryVoteButtonsProps) => {
   // #endregion Component Logic
 
   // #region Render
+  const labels = getReactionLabels(entry.entry_type);
+  // The aria-label replaces the visible content, so it has to carry the
+  // signed-out hint too — `title` alone isn't announced.
+  const signInHint = user ? "" : " (sign in to react)";
   const buttonClasses = (active: boolean) =>
     `flex items-center gap-1 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
       active ? "text-rose-300" : "text-neutral-500 hover:text-white"
@@ -72,7 +77,8 @@ export const EntryVoteButtons = ({ entry }: EntryVoteButtonsProps) => {
         type="button"
         aria-pressed={userVote === 1}
         disabled={!user || isPending}
-        title={!user ? "Sign in to react" : "Helpful"}
+        title={!user ? "Sign in to react" : labels.up}
+        aria-label={`${labels.up}, ${entry.likes_count ?? 0}${signInHint}`}
         className={buttonClasses(userVote === 1)}
         onClick={(e) => handleVote(e, 1)}
       >
@@ -84,7 +90,8 @@ export const EntryVoteButtons = ({ entry }: EntryVoteButtonsProps) => {
         type="button"
         aria-pressed={userVote === -1}
         disabled={!user || isPending}
-        title={!user ? "Sign in to react" : "Not helpful"}
+        title={!user ? "Sign in to react" : labels.down}
+        aria-label={`${labels.down}, ${entry.dislikes_count ?? 0}${signInHint}`}
         className={buttonClasses(userVote === -1)}
         onClick={(e) => handleVote(e, -1)}
       >

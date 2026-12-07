@@ -14,6 +14,7 @@ import { useState, useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Send, Trash2, X } from "lucide-react";
 import { ModalShell } from "./ModalShell";
+import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
 import { StatusOptionList } from "./StatusOptionList";
 import { RatingPicker } from "./RatingPicker";
 import { REVIEW_MAX } from "../constants/listEntry";
@@ -80,15 +81,9 @@ export const EntryEditModal = <TPostSaveProps extends object = object>({
   const [review, setReview] = useState<string>(initialReview || "");
   const [showPostSave, setShowPostSave] = useState(false);
 
-  // Body scroll lock, mount to unmount. Kept apart from the key listener so
-  // that re-subscribing the latter can't toggle overflow off and on and jump
-  // the page's scroll position.
-  useEffect(() => {
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = "unset";
-    };
-  }, []);
+  // Kept apart from the key listener so that re-subscribing the latter can't
+  // toggle overflow off and on and jump the page's scroll position.
+  useBodyScrollLock();
 
   const updateMutation = useMutation({
     mutationFn: () =>

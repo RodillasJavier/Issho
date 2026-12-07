@@ -14,6 +14,8 @@ import { useListStatusEntry } from "../hooks/useListStatusEntry";
 import { StatusPickerDropdown } from "./StatusPickerDropdown";
 import { getAnimeByAnilistId } from "../api/animeImport";
 import { addAniListAnimeToList } from "../api/watchlist";
+import { anilistDisplayTitle } from "../api/animeMapping";
+import { animeCatalogQueryKey } from "../services/supabase/anime";
 import {
   getListEntry,
   addListEntry,
@@ -45,8 +47,7 @@ export const SearchResultCard = ({
 
   const title =
     localAnime?.name ??
-    anilistMedia?.title.english ??
-    anilistMedia?.title.romaji ??
+    (anilistMedia && anilistDisplayTitle(anilistMedia)) ??
     "Unknown Anime";
   const romaji = anilistMedia?.title.romaji ?? null;
   const showRomaji =
@@ -96,7 +97,7 @@ export const SearchResultCard = ({
     invalidateKeys: [
       ["searchListEntry", anilistId ?? localAnime?.id, user?.id],
       ...listInvalidationKeys(user?.id),
-      ["anime"],
+      animeCatalogQueryKey,
       ["entries"],
     ],
     enabled: !!user,

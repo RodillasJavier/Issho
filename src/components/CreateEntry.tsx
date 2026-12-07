@@ -18,7 +18,11 @@ import { StatusOptionList } from "./StatusOptionList";
 import { RatingPicker } from "./RatingPicker";
 import { SeasonsCompletedPrompt } from "./SeasonsCompletedPrompt";
 import { REVIEW_MAX } from "../constants/listEntry";
-import { fetchAnime } from "../services/supabase/anime";
+import {
+  animeCatalogQueryKey,
+  fetchAllAnime,
+  fetchAnime,
+} from "../services/supabase/anime";
 import {
   getUserAnimeEntry,
   fetchAllUserAnimeEntries,
@@ -58,16 +62,6 @@ const LIST_TABS: { value: AnimeStatus; label: string }[] = [
 // #endregion
 
 // #region Data
-const fetchAllAnime = async (): Promise<Anime[]> => {
-  const { data, error } = await supabase
-    .from("anime")
-    .select("*")
-    .order("created_at", { ascending: false });
-
-  if (error) throw new Error(error.message);
-  return data as Anime[];
-};
-
 // Upsert the per-season list row (no auto status_update entries — we post one
 // combined entry below instead). Goes through the shared list-only service so
 // this stays one implementation rather than a second copy of it.
@@ -249,7 +243,7 @@ export const CreateEntry = () => {
   }
 
   const { data: allAnime } = useQuery<Anime[], Error>({
-    queryKey: ["anime"],
+    queryKey: animeCatalogQueryKey,
     queryFn: fetchAllAnime,
   });
 
@@ -361,7 +355,7 @@ export const CreateEntry = () => {
               </h2>
             </div>
             <Link
-              to="/anime"
+              to="/search"
               className="text-sm text-zinc-500 transition-colors hover:text-zinc-200"
             >
               Browse all anime
@@ -437,7 +431,7 @@ export const CreateEntry = () => {
                     ) : (
                       <>
                         No matches. Try{" "}
-                        <Link to="/anime" className="text-rose-300 underline">
+                        <Link to="/search" className="text-rose-300 underline">
                           Browse all anime
                         </Link>{" "}
                         to add it.

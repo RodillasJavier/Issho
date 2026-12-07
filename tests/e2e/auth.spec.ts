@@ -57,7 +57,7 @@ test.describe("no ProtectedRoute", () => {
   // redirect. Only /settings redirects. Adding a blanket route guard would
   // break the public feed and the browsable catalogue, so the contract is
   // pinned here.
-  for (const path of ["/entry/create", "/anime"]) {
+  for (const path of ["/entry/create", "/search"]) {
     test(`renders ${path} for a logged-out visitor`, async ({ page }) => {
       await page.goto(path);
 

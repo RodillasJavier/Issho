@@ -19,6 +19,8 @@ import { ArrowLeft } from "lucide-react";
 interface BackButtonProps {
   href: string;
   label?: string;
+  /** Icon-only, with the label kept for screen readers. */
+  hideLabel?: boolean;
   className?: string;
   iconClassName?: string;
 }
@@ -29,6 +31,7 @@ const DEFAULT_CLASSNAME =
 export const BackButton = ({
   href,
   label = "Back",
+  hideLabel = false,
   className = DEFAULT_CLASSNAME,
   iconClassName = "size-4",
 }: BackButtonProps) => {
@@ -47,7 +50,7 @@ export const BackButton = ({
   return (
     <button type="button" onClick={handleBack} className={className}>
       <ArrowLeft aria-hidden className={iconClassName} />
-      {label}
+      {hideLabel ? <span className="sr-only">{label}</span> : label}
     </button>
   );
 };

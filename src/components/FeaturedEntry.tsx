@@ -2,8 +2,8 @@
  * src/components/FeaturedEntry.tsx
  *
  * Oversized hero carousel for the most recent activity-feed entries, shown
- * alongside FollowingPanel at the top of EntryList. Unlike the grid cards in
- * EntryItem, this is a one-off signature element — it doesn't need to match
+ * alongside FollowingPanel at the top of EntryList. Unlike the feed's
+ * EntryPosterCard grid, this is a one-off signature element — it doesn't need to match
  * a fixed size against anything else on the page. Auto-rotates through the
  * given entries (most recent first), pausing on hover; dots allow jumping
  * directly to a slide.
@@ -13,6 +13,7 @@ import { Link } from "react-router";
 import { ArrowRight, ChevronLeft, ChevronRight, Star } from "lucide-react";
 import { getEntryVerbPhrase } from "../constants/entryTypes";
 import { formatRelativeTime } from "../utils/formatRelativeTime";
+import { getEntryAnimeTitle } from "../utils/entryDisplay";
 
 // #region Types
 import {
@@ -126,9 +127,7 @@ export const FeaturedEntry = ({ entries }: FeaturedEntryProps) => {
         )}
 
         <h2 className="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-          {(entry.franchise_key
-            ? (entry.anime?.franchise_title ?? entry.anime?.name)
-            : entry.anime?.name) ?? "Unknown Anime"}
+          {getEntryAnimeTitle(entry)}
         </h2>
 
         {entry.content && (

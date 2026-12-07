@@ -12,4 +12,5 @@ afterEach(() => {
   // adapter; doing it here keeps it true regardless of how a suite renders.
   cleanup();
   vi.restoreAllMocks();
+  localStorage.clear();
 });

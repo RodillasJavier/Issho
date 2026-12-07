@@ -25,15 +25,24 @@ import {
 import { getEntryActivityLabel } from "../constants/entryTypes";
 import { FriendRequestForm } from "../components/FriendRequestForm";
 import { IncomingFriendRequests } from "../components/IncomingFriendRequests";
-import {
-  FriendsViewToggle,
-  type FriendsViewMode,
-} from "../components/FriendsViewToggle";
+import { ViewToggle } from "../components/ui/ViewToggle";
+import { LayoutGrid, List, type LucideIcon } from "lucide-react";
 import { FriendChannel } from "../components/FriendChannel";
 import { FriendDirectoryCard } from "../components/FriendDirectoryCard";
 import { EmptyFeedState } from "../components/EntryList";
 import { Skeleton } from "../components/ui/Skeleton";
 import type { Entry, Friendship, Profile } from "../types/database.types";
+
+type FriendsViewMode = "channels" | "directory";
+
+const FRIENDS_VIEWS: {
+  value: FriendsViewMode;
+  label: string;
+  icon: LucideIcon;
+}[] = [
+  { value: "channels", label: "Channels", icon: LayoutGrid },
+  { value: "directory", label: "Compact list", icon: List },
+];
 
 // #region Component Logic
 export const FriendsPage = () => {
@@ -157,7 +166,12 @@ export const FriendsPage = () => {
               {friendRows.length}{" "}
               {friendRows.length === 1 ? "friend" : "friends"}
             </span>
-            <FriendsViewToggle mode={viewMode} onChange={setViewMode} />
+            <ViewToggle
+              options={FRIENDS_VIEWS}
+              value={viewMode}
+              onChange={setViewMode}
+              label="Friends view"
+            />
           </div>
         )}
       </section>

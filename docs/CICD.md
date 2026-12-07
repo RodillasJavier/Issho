@@ -33,10 +33,10 @@ PRs from forks are skipped (no secrets), and so are Dependabot PRs unless
 `PROJECT_TOKEN` is also added as a Dependabot secret.
 
 - **In Review** — `.github/workflows/project-board.yml` runs when a PR is
-  opened, reopened or edited (drafts included). It adds the PR, and every open
-  issue the PR closes (`Closes #N`), to the board if they aren't there yet and
-  sets their Status to In Review. Each write is read back and retried once if
-  something overwrote it. Running on `edited` picks up an issue linked later by
+  opened, reopened or edited while open (drafts included). It adds the PR, and
+  every open issue the PR closes (`Closes #N`), to the board if they aren't
+  there yet and sets their Status to In Review. Each write is read back and
+  retried once if something overwrote it. Running on `edited` picks up an issue linked later by
   adding `Closes #N` to the description. An issue linked only through the PR's
   Development sidebar fires no PR event, so it waits for the next edit. GitHub's
   built-in board workflows have no "PR opened" trigger, which is why this one

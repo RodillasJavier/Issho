@@ -33,7 +33,11 @@ jobs:
     # Dependabot PRs pass this check but get no Actions secrets either; they
     # hit the empty-token warning below unless PROJECT_TOKEN is also added as
     # a Dependabot secret.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # `edited` also fires on closed PRs; without the state check, adding
+    # screenshots to a merged PR would pull it from Done back to In Review.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.state == 'open'
 
     steps:
       - name: Set board status

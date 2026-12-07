@@ -66,7 +66,7 @@ export const isAnimeListFilter = isOneOf<AnimeListFilter>([
 // Interactive weight of the same bordered/translucent language as
 // STATUS_BADGE_STYLES below — a shade stronger since these sit on clickable
 // buttons (ListStatusButton, SearchResultCard) as well as static tags
-// (EntryItem, EntryCompactRow, EntryDetail), and buttons need a hover state.
+// (EntryCompactRow, EntryDetail), and buttons need a hover state.
 // Kept alongside STATUS_BADGE_STYLES so both stay in the same hue family per
 // status rather than drifting independently.
 export const STATUS_COLORS: Record<AnimeStatus, string> = {
@@ -79,6 +79,26 @@ export const STATUS_COLORS: Record<AnimeStatus, string> = {
   dropped:
     "border border-red-500/30 bg-red-500/10 text-red-300 hover:border-red-500/50 hover:bg-red-500/15",
 };
+
+// Bare text colour of the same hue family, for status shown over cover art
+// (EntryPosterCard). The card's dot and hover-band rule take it via
+// `currentColor`. Kept alongside STATUS_COLORS so the hues stay in step.
+export const STATUS_ACCENT_TEXT: Record<AnimeStatus, string> = {
+  not_started: "text-zinc-300",
+  watching: "text-blue-300",
+  completed: "text-green-300",
+  dropped: "text-red-300",
+};
+
+// What someone did, for "{author} {verb}" sentences. "You" takes the plural
+// form ("You are watching", not "You is watching").
+export const STATUS_VERBS: Record<AnimeStatus, { you: string; other: string }> =
+  {
+    not_started: { you: "plan to watch", other: "plans to watch" },
+    watching: { you: "are watching", other: "is watching" },
+    completed: { you: "completed", other: "completed" },
+    dropped: { you: "dropped", other: "dropped" },
+  };
 
 // Bordered/translucent variant + icon, used by WatchStatusBadge on detail-page
 // heroes. Kept alongside STATUS_COLORS so both variants stay in the same

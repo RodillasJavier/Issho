@@ -18,6 +18,10 @@ export default defineConfig({
     // than splitting the config for a startup cost that isn't worth it.
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
+    // Node 25+ ships its own experimental `localStorage`, which shadows
+    // jsdom's and is unusable without --localstorage-file. Turning it off
+    // gives every Node version (local and CI) the same jsdom storage.
+    execArgv: ["--no-experimental-webstorage"],
     // Nothing asserts on styles, and Tailwind v4 processing them is pure cost.
     css: false,
     // formatRelativeTime falls through to toLocaleDateString past two days,

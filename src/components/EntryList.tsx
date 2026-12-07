@@ -3,11 +3,12 @@
  *
  * Component that fetches and displays a list of recent entries with their
  * associated anime data: a featured entry + following panel + create-entry
- * CTA on the first page, a grid of activity cards, and pagination. The
+ * CTA on the first page, the page's entries as poster cards or rows (the
+ * `?view=` toggle in the header, via useFeedView), and pagination. The
  * All/Friends/You filter is owned by Home (rendered in the page
  * header) and passed in as a prop. Every entry is fetched once and
- * filter/pagination are applied client-side, so switching tabs or pages
- * never re-hits the network.
+ * filter/pagination are applied client-side, so switching tabs, pages or
+ * layouts never re-hits the network.
  *
  * Signed-in only. What the fetch returns is already limited by RLS to the
  * viewer's own entries plus their friends'; the client-side filtering below
@@ -17,7 +18,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
-import { EntryItem } from "./EntryItem";
+import { EntryCollection, FeedSectionHeader } from "./EntryCollection";
 import { FeaturedEntry } from "./FeaturedEntry";
 import { FollowingPanel } from "./FollowingPanel";
 import { CreateEntryCta } from "./CreateEntryCta";
@@ -29,6 +30,7 @@ import {
 } from "../constants/activityFilters";
 import { useAuth } from "../hooks/useAuth";
 import { useUrlPage } from "../hooks/useUrlPage";
+import { useFeedView } from "../hooks/useFeedView";
 import { getFriendIds } from "../services/supabase/friendships";
 import { getProfileById, profileQueryKey } from "../services/supabase/profiles";
 import {
@@ -78,6 +80,7 @@ export const EmptyFeedState = ({
 // #region Component Logic
 export const EntryList = ({ filter }: EntryListProps) => {
   const { user } = useAuth();
+  const [view, setView] = useFeedView();
 
   const { data: profile } = useQuery({
     queryKey: profileQueryKey(user?.id),
@@ -183,7 +186,7 @@ export const EntryList = ({ filter }: EntryListProps) => {
   };
 
   if (isLoading) {
-    return <FeedSkeleton withSidebar />;
+    return <FeedSkeleton withSidebar view={view} />;
   }
 
   if (error) {
@@ -223,30 +226,25 @@ export const EntryList = ({ filter }: EntryListProps) => {
               <FeaturedEntry key={featuredKey} entries={featuredEntries} />
             ))}
 
-          <div className="flex flex-wrap items-center justify-between gap-y-2">
-            <h3 className="text-sm font-semibold uppercase tracking-wider text-neutral-300">
-              {ACTIVITY_FILTERS.find((f) => f.value === filter)?.label ??
-                "Activity"}
-            </h3>
-            <div className="flex items-center gap-3">
-              <p className="font-mono text-xs text-neutral-600">
-                {totalEntries} {totalEntries === 1 ? "entry" : "entries"}
-              </p>
-              <Pagination
-                pageNumber={pageNumber}
-                pageCount={pageCount}
-                onPrevPage={goPrev}
-                onNextPage={goNext}
-                label="Top pagination"
-              />
-            </div>
-          </div>
+          <FeedSectionHeader
+            title={
+              ACTIVITY_FILTERS.find((f) => f.value === filter)?.label ??
+              "Activity"
+            }
+            count={totalEntries}
+            view={view}
+            onViewChange={setView}
+          >
+            <Pagination
+              pageNumber={pageNumber}
+              pageCount={pageCount}
+              onPrevPage={goPrev}
+              onNextPage={goNext}
+              label="Top pagination"
+            />
+          </FeedSectionHeader>
 
-          <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
-            {entries.map((entry) => (
-              <EntryItem entry={entry} key={entry.id} />
-            ))}
-          </div>
+          <EntryCollection entries={entries} view={view} />
 
           <Pagination
             pageNumber={pageNumber}

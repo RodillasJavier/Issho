@@ -22,6 +22,7 @@ import type {
   Franchise,
   UserAnimeEntry,
 } from "../types/database.types";
+import type { ListView } from "../constants/listView";
 
 // #region Types
 export interface ProfileListCardModel {
@@ -55,6 +56,11 @@ export interface ProfileListCardModel {
   updatedAt: string;
   /** Anime id to link to, for standalone shows */
   animeId: string | null;
+  /**
+   * The series a season card was split out of, for the season-level views.
+   * Null on every card `buildProfileListCards` itself returns.
+   */
+  seriesTitle: string | null;
 }
 // #endregion Types
 
@@ -131,6 +137,7 @@ const cardFromSeasonGroup = (
         latestTimestamp(group.entries.map((entry) => entry.updated_at)))
       : lead.updated_at,
     animeId: isFranchise ? null : lead.anime_id,
+    seriesTitle: null,
   };
 };
 
@@ -161,6 +168,7 @@ const cardFromFranchiseEntry = (
   review: entry.review,
   updatedAt: entry.updated_at,
   animeId: null,
+  seriesTitle: null,
 });
 
 /**
@@ -215,6 +223,89 @@ export const buildProfileListCards = (
   }
 
   return cards;
+};
+
+/**
+ * One season of a series card, as a card of its own. Built through the same
+ * path as a lone season, so it is not series-level: its status, rating,
+ * review, link and edit target are all the season's, never the series'.
+ */
+const seasonCard = (
+  season: UserAnimeEntry,
+  series: ProfileListCardModel
+): ProfileListCardModel => ({
+  ...cardFromSeasonGroup(
+    {
+      // `s:` so it never collides with the series card's `f:` key in "all".
+      groupKey: `s:${season.id}`,
+      franchiseKey: series.franchiseKey,
+      title: series.title,
+      entries: [season],
+    },
+    null
+  ),
+  seriesTitle: series.title,
+});
+
+/**
+ * The profile's cards for a view level, derived from `buildProfileListCards`.
+ *
+ * - `series`: the cards as built, one per franchise or standalone show.
+ * - `seasons`: every series card split into its seasons. A standalone show is
+ *   already a season, so it stays as is; a series tracked with no seasons in
+ *   the list has nothing to split into and drops out.
+ * - `all`: both — each series card followed by its seasons. Standalone shows
+ *   still appear once.
+ *
+ * This is what lets a dropped season of a series still marked "watching"
+ * show up under Dropped (#50).
+ *
+ * @param cards the output of `buildProfileListCards`
+ * @param view the selected view level
+ * @returns the cards to show, in the same order as their series
+ */
+export const cardsForView = (
+  cards: ProfileListCardModel[],
+  view: ListView
+): ProfileListCardModel[] => {
+  if (view === "series") return cards;
+
+  return cards.flatMap((card) => {
+    if (!card.isFranchise) return [card];
+    const seasons = card.seasons.map((season) => seasonCard(season, card));
+    return view === "all" ? [card, ...seasons] : seasons;
+  });
+};
+
+/**
+ * Whether a card matches the profile's list search: its own title, any
+ * season in it (English or Japanese name, or its franchise's stored title),
+ * or — for a season split out of a series — that series' display title, so
+ * "One Piece" still finds its films and specials in the season-level views.
+ * Both titles are checked because the display title can differ from the
+ * stored franchise_title.
+ *
+ * @param card the card to test
+ * @param search the query, already trimmed and lower-cased; empty matches all
+ * @returns true when the card should stay in the list
+ */
+export const cardMatchesSearch = (
+  card: ProfileListCardModel,
+  search: string
+): boolean => {
+  if (!search) return true;
+  return (
+    card.title.toLowerCase().includes(search) ||
+    (card.seriesTitle?.toLowerCase().includes(search) ?? false) ||
+    card.seasons.some(
+      (season) =>
+        season.anime?.name.toLowerCase().includes(search) ||
+        season.anime?.name_japanese?.toLowerCase().includes(search) ||
+        // A season tracked on its own (no series row, so never split and
+        // given no seriesTitle) still belongs to its franchise.
+        season.anime?.franchise_title?.toLowerCase().includes(search)
+    )
+  );
 };
 
 /**

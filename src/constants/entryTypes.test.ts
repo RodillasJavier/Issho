@@ -7,6 +7,7 @@ import {
   getEntryActivityLabel,
   getEntryTypeLabel,
   getEntryVerbPhrase,
+  getReactionLabels,
 } from "./entryTypes";
 
 const ENTRY_TYPES: EntryType[] = ["review", "rating", "status_update"];
@@ -65,5 +66,35 @@ describe("getEntryActivityLabel", () => {
         created_at: "2026-08-04T11:18:00.000Z",
       })
     ).toBe("shared a review · 42m ago");
+  });
+});
+
+describe("getReactionLabels", () => {
+  it("asks whether you agree with a review, with text labels", () => {
+    expect(getReactionLabels("review")).toEqual({
+      prompt: "Agree with this review?",
+      up: "Agree",
+      down: "Disagree",
+      showText: true,
+    });
+  });
+
+  it.each(["status_update", "rating"])(
+    "gives %s icon-only like/dislike thumbs",
+    (type) => {
+      expect(getReactionLabels(type)).toEqual({
+        prompt: "React",
+        up: "Like",
+        down: "Dislike",
+        showText: false,
+      });
+    }
+  );
+
+  it("never falls back to the old Helpful wording", () => {
+    for (const type of ENTRY_TYPES) {
+      const { up, down } = getReactionLabels(type);
+      expect(`${up} ${down}`).not.toMatch(/helpful/i);
+    }
   });
 });

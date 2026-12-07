@@ -4,11 +4,15 @@
  * Floating pill navigation. The centre cluster keeps its items icon-only until
  * one is active or the navbar as a whole is hovered (the wider hover region
  * avoids flicker when the cursor overshoots a button), which is what lets
- * four destinations sit in a bar this narrow; the account menu on the right
- * owns profile, settings, and sign out.
+ * four destinations and the search box sit in a bar this narrow. While the
+ * search is in use every label folds back to its icon to make room for it.
+ * The account menu on the right owns profile, settings, and sign out.
+ *
+ * Search is reachable from every page: ⌘K / Ctrl K, or "/" when not typing,
+ * focuses the navbar box (or opens the full-screen sheet on phones).
  */
-import { useState } from "react";
-import { Link, NavLink } from "react-router";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { Link, NavLink, useLocation } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -17,14 +21,18 @@ import {
   MenuIcon,
   PenLineIcon,
   RssIcon,
-  TvIcon,
+  SearchIcon,
   UsersIcon,
   XIcon,
   type LucideIcon,
 } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
+import { useNavigationKey } from "../hooks/useNavigationKey";
 import { getProfileById, profileQueryKey } from "../services/supabase/profiles";
 import { AccountMenu } from "./AccountMenu";
+import { NavSearch } from "./NavSearch";
+import { MobileSearchSheet } from "./MobileSearchSheet";
+import { SEARCH_PAGE_INPUT_ID } from "../constants/search";
 import { cn, control, focusRing, radius, surface } from "../styles/tokens";
 
 /** `signedOut` renders as a sign-in prompt. `pending` (signed in, but the
@@ -51,7 +59,9 @@ const navItemResting =
   "border-transparent text-content-muted hover:bg-white/3 hover:text-content";
 
 /** Desktop pill content — icon plus a label that unfurls on hover/focus of
- * the group, or stays unfurled while `active`. */
+ * the group, or stays unfurled while `active`. While focus is in the search
+ * (the `data-nav-search` slot) every label, even the active one, folds back
+ * to its icon to make room — `!` so it beats the hover/active states. */
 const DesktopNavLabel = ({
   icon: Icon,
   label,
@@ -67,8 +77,9 @@ const DesktopNavLabel = ({
       className={cn(
         "overflow-hidden whitespace-nowrap transition-all duration-300 ease-out",
         active
-          ? "ml-1.5 max-w-[90px] opacity-100"
-          : "max-w-0 opacity-0 group-hover/nav:ml-1.5 group-hover/nav:max-w-[90px] group-hover/nav:opacity-100 group-focus-within/navitem:ml-1.5 group-focus-within/navitem:max-w-[90px] group-focus-within/navitem:opacity-100"
+          ? "ml-1.5 max-w-22.5 opacity-100"
+          : "max-w-0 opacity-0 group-hover/nav:ml-1.5 group-hover/nav:max-w-22.5 group-hover/nav:opacity-100 group-focus-within/navitem:ml-1.5 group-focus-within/navitem:max-w-22.5 group-focus-within/navitem:opacity-100",
+        "group-has-[[data-nav-search]:focus-within]/nav:ml-0! group-has-[[data-nav-search]:focus-within]/nav:max-w-0! group-has-[[data-nav-search]:focus-within]/nav:opacity-0!"
       )}
     >
       {label}
@@ -236,6 +247,18 @@ interface NavbarProps {
 
 export const Navbar = ({ authPage = false }: NavbarProps = {}) => {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const desktopSearchRef = useRef<HTMLInputElement>(null);
+  const onSearchPage = useLocation().pathname === "/search";
+
+  // Going somewhere (a result, See all, Back) closes the mobile search sheet;
+  // the page rewriting its own query string doesn't (see useNavigationKey).
+  const navigationKey = useNavigationKey();
+  const [seenNavigationKey, setSeenNavigationKey] = useState(navigationKey);
+  if (navigationKey !== seenNavigationKey) {
+    setSeenNavigationKey(navigationKey);
+    setMobileSearchOpen(false);
+  }
   const { user: sessionUser, signOut, initializing } = useAuth();
   const user = authPage ? null : sessionUser;
   // Auth pages render the signed-out navbar on purpose and never wait. Anywhere
@@ -270,7 +293,6 @@ export const Navbar = ({ authPage = false }: NavbarProps = {}) => {
       state: { kind: "ready", to: "/entry/create" },
       icon: PenLineIcon,
     },
-    { label: "Anime", state: { kind: "ready", to: "/anime" }, icon: TvIcon },
     {
       label: "Friends",
       state: friendsAndListState("/friends"),
@@ -284,11 +306,48 @@ export const Navbar = ({ authPage = false }: NavbarProps = {}) => {
     },
   ];
 
+  // ⌘K / Ctrl K anywhere, or "/" when not already typing, jumps to search:
+  // the navbar box on desktop, the /search page's own box on a phone there,
+  // else the full-screen sheet.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const commandK =
+        (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k";
+      const slash =
+        event.key === "/" &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !isTypingTarget(event.target);
+      if (!commandK && !slash) return;
+      // A modal owns the keyboard: focusing the navbar box behind its overlay
+      // would have the viewer typing blind (and their Esc would close both).
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+
+      event.preventDefault();
+      const desktop = desktopSearchRef.current;
+      const pageInput = document.getElementById(SEARCH_PAGE_INPUT_ID);
+      if (desktop && desktop.offsetParent !== null) {
+        desktop.focus();
+        desktop.select();
+      } else if (pageInput && pageInput.offsetParent !== null) {
+        pageInput.focus();
+      } else {
+        setMobileOpen(false);
+        setMobileSearchOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   // #region Render
 
   return (
-    <div className="fixed inset-x-0 top-2 z-40 flex justify-center px-3 sm:top-4 sm:px-4">
-      <div className="w-full max-w-[1000px]">
+    <div className="fixed inset-x-0 top-2 z-40 sm:top-4">
+      {/* Same box as AppShell's page container (and the footer's), so the
+          bar's edges line up with the content below at every breakpoint. */}
+      <div className="container mx-auto px-4">
         {/* Plain flex row on phones; the three-column grid that centres the
             nav pill only earns its keep once that pill is visible at md. */}
         <nav
@@ -325,13 +384,41 @@ export const Navbar = ({ authPage = false }: NavbarProps = {}) => {
               "hidden h-12 items-center gap-1 justify-self-center p-1.5 md:flex"
             )}
           >
-            {navItems.map((item) => (
-              <NavItemLink key={item.label} item={item} variant="desktop" />
+            {navItems.map((item, index) => (
+              <Fragment key={item.label}>
+                {/* Search takes the middle slot, where "Anime" used to be. */}
+                {index === SEARCH_SLOT && (
+                  <li data-nav-search>
+                    <NavSearch inputRef={desktopSearchRef} />
+                  </li>
+                )}
+                <NavItemLink item={item} variant="desktop" />
+              </Fragment>
             ))}
           </ul>
 
           {/* Right side of the navbar */}
           <div className="flex shrink-0 items-center justify-end gap-1.5 justify-self-end pr-0.5 sm:gap-2 sm:pr-1.5">
+            {/* /search has its own box on phones, so no sheet there. */}
+            {!onSearchPage && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  setMobileSearchOpen(true);
+                }}
+                aria-label="Search anime"
+                className={cn(
+                  "flex h-9 w-9 cursor-pointer items-center justify-center md:hidden",
+                  control.variant.secondaryTranslucent,
+                  radius.pill,
+                  focusRing
+                )}
+              >
+                <SearchIcon aria-hidden className="h-4 w-4" />
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setMobileOpen((value) => !value)}
@@ -442,8 +529,20 @@ export const Navbar = ({ authPage = false }: NavbarProps = {}) => {
           )}
         </AnimatePresence>
       </div>
+
+      {mobileSearchOpen && (
+        <MobileSearchSheet onClose={() => setMobileSearchOpen(false)} />
+      )}
     </div>
   );
 };
+
+/** The search sits just before this item (Friends) in the desktop pill. */
+const SEARCH_SLOT = 2;
+
+const isTypingTarget = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable ||
+    ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 
 // #endregion Render

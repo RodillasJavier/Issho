@@ -7,6 +7,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import supabase from "../supabase-client";
+import { animeCatalogQueryKey } from "../services/supabase/anime";
 
 // #region Types & Constants
 interface AnimeInput {
@@ -44,8 +45,8 @@ export const CreateAnime = () => {
   const { mutate, isPending, isError } = useMutation({
     mutationFn: createAnime,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["anime"] });
-      navigate("/anime");
+      queryClient.invalidateQueries({ queryKey: animeCatalogQueryKey });
+      navigate("/search");
     },
   });
 

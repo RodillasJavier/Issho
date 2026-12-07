@@ -7,8 +7,14 @@
  * anime page (where series-level controls live).
  */
 import { Link } from "react-router";
-import { yearRangeLabel, type FranchiseGroup } from "../utils/franchise";
+import {
+  groupHref,
+  groupTitle,
+  yearRangeLabel,
+  type FranchiseGroup,
+} from "../utils/franchise";
 import { splitGenres } from "../utils/anime";
+import { formatLabel } from "../constants/animeFormat";
 
 // #region Types
 interface FranchiseCardProps {
@@ -27,18 +33,14 @@ export const FranchiseCard = ({ group }: FranchiseCardProps) => {
       .filter((year): year is number => year != null)
   );
 
-  // Multi-member franchises open the Series page; singletons open the anime.
-  const href =
-    isFranchise && group.franchiseKey != null
-      ? `/series/${group.franchiseKey}`
-      : `/anime/${lead.id}`;
-  const title = isFranchise ? group.title : lead.name;
+  const href = groupHref(group);
+  const title = groupTitle(group);
   const badge = isFranchise ? "Series" : (lead.year?.toString() ?? null);
   const metaLine = isFranchise
     ? yearRange
     : lead.episode_count
       ? `${lead.episode_count} ${lead.episode_count === 1 ? "episode" : "episodes"}`
-      : (lead.format ?? null);
+      : formatLabel(lead.format);
   const genres = splitGenres(lead.genres).slice(0, 2);
 
   return (

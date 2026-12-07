@@ -25,6 +25,7 @@ import {
   updateListEntry,
   removeListEntry,
   listInvalidationKeys,
+  listTargetQueryKey,
 } from "../services/supabase/userLists";
 import {
   LIST_ENTRY_COPY,
@@ -39,25 +40,25 @@ interface ListStatusButtonProps {
   target: ListTarget;
   /** Series display title, for the seasons prompt. Franchise targets only. */
   franchiseTitle?: string;
+  /**
+   * Whether adds and status changes post to the feed. Defaults to announcing
+   * season changes only; the entry page passes false, since editing your
+   * list from a post you're reading isn't a statement of its own.
+   */
+  announce?: boolean;
 }
 // #endregion Types
-
-/** Per-target query key, so two targets on one page don't share a cache slot. */
-const targetQueryKey = (target: ListTarget, userId: string | undefined) =>
-  target.kind === "franchise"
-    ? ["userFranchiseList", target.franchise_key, userId]
-    : ["userAnimeList", target.anime_id, userId];
 
 // #region Component Logic
 export const ListStatusButton = ({
   target,
   franchiseTitle,
+  // Adding a season is itself the statement; tracking a series is not, since
+  // the feed has no series-level post for it to become.
+  announce = target.kind === "anime",
 }: ListStatusButtonProps) => {
   const { user } = useAuth();
   const copy = LIST_ENTRY_COPY[target.kind];
-  // Adding a season is itself the statement; tracking a series is not, since
-  // the feed has no series-level post for it to become.
-  const announce = target.kind === "anime";
   const [showSeasonsPrompt, setShowSeasonsPrompt] = useState(false);
 
   const {
@@ -69,7 +70,7 @@ export const ListStatusButton = ({
     handleStatusSelect,
     isMutating,
   } = useListStatusEntry<ListEntry>({
-    queryKey: targetQueryKey(target, user?.id),
+    queryKey: listTargetQueryKey(target, user?.id),
     getEntry: () => getListEntry(target, user!.id),
     addEntry: (status: AnimeStatus) =>
       addListEntry(target, user!.id, status, { announce }),
@@ -77,7 +78,7 @@ export const ListStatusButton = ({
       updateListEntry(entry, { status }, { announce }),
     removeEntry: (entry) => removeListEntry(entry),
     invalidateKeys: [
-      targetQueryKey(target, user?.id),
+      listTargetQueryKey(target, user?.id),
       ...listInvalidationKeys(user?.id),
       ...(announce ? [["entries"]] : []),
     ],

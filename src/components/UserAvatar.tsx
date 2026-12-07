@@ -10,11 +10,14 @@ import { Link } from "react-router";
 interface UserAvatarProps {
   username: string;
   avatarUrl: string | null;
-  size?: "sm" | "md" | "lg" | "profile";
+  size?: "xs" | "sm" | "md" | "lg" | "profile";
   linkToProfile?: boolean;
+  /** A de-identified author (the public feed): a neutral "?" disc. */
+  anonymous?: boolean;
 }
 
 const sizeClasses = {
+  xs: "w-5 h-5 text-xs",
   sm: "w-8 h-8 text-sm",
   md: "w-10 h-10 text-base",
   lg: "w-24 h-24 text-5xl",
@@ -29,11 +32,23 @@ export const UserAvatar = ({
   avatarUrl,
   size = "md",
   linkToProfile = true,
+  anonymous = false,
 }: UserAvatarProps) => {
+  const sizeClass = sizeClasses[size];
+
+  if (anonymous) {
+    return (
+      <div
+        className={`${sizeClass} flex shrink-0 items-center justify-center rounded-full bg-neutral-700 text-neutral-300`}
+      >
+        ?
+      </div>
+    );
+  }
+
   if (!username) return null;
 
   const initial = username[0].toUpperCase();
-  const sizeClass = sizeClasses[size];
 
   const avatarElement = (
     <div

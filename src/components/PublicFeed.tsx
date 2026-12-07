@@ -7,13 +7,15 @@
  * type has no user_id and which never joins profiles, so no author identity
  * reaches the browser at all. There is nothing here to un-hide in devtools —
  * that is the point, and it's why this is a separate component from
- * EntryList rather than a flag on it.
+ * EntryList rather than a flag on it. It shares EntryList's cards/list
+ * layout toggle (useFeedView), so the choice carries across signing in.
  */
 import { useQuery } from "@tanstack/react-query";
-import { EntryItem } from "./EntryItem";
+import { EntryCollection, FeedSectionHeader } from "./EntryCollection";
 import { EmptyFeedState } from "./EntryList";
 import { FeaturedEntry } from "./FeaturedEntry";
 import { FeedSkeleton } from "./FeedSkeleton";
+import { useFeedView } from "../hooks/useFeedView";
 import {
   fetchPublicFeed,
   publicEntriesQueryKey,
@@ -22,6 +24,7 @@ import {
 const FEATURED_COUNT = 5;
 
 export const PublicFeed = () => {
+  const [view, setView] = useFeedView();
   const {
     data: entries,
     error,
@@ -32,7 +35,7 @@ export const PublicFeed = () => {
   });
 
   if (isLoading) {
-    return <FeedSkeleton />;
+    return <FeedSkeleton view={view} />;
   }
 
   if (error) {
@@ -57,20 +60,14 @@ export const PublicFeed = () => {
     <div className="flex flex-col gap-6">
       <FeaturedEntry key={featuredKey} entries={featuredEntries} />
 
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold uppercase tracking-wider text-neutral-300">
-          Recent activity
-        </h3>
-        <p className="font-mono text-xs text-neutral-600">
-          {entries.length} {entries.length === 1 ? "entry" : "entries"}
-        </p>
-      </div>
+      <FeedSectionHeader
+        title="Recent activity"
+        count={entries.length}
+        view={view}
+        onViewChange={setView}
+      />
 
-      <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
-        {entries.map((entry) => (
-          <EntryItem entry={entry} key={entry.id} />
-        ))}
-      </div>
+      <EntryCollection entries={entries} view={view} />
     </div>
   );
 };

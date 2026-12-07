@@ -79,6 +79,20 @@ export const franchiseRootMember = (
   members.find((member) => member.anilist_id === franchiseKey) ?? members[0];
 
 /**
+ * Where a franchise group opens: multi-member series their series page,
+ * standalone titles their anime page. Shared by every card and search row
+ * that links a group, so they can't disagree about the destination.
+ */
+export const groupHref = (group: FranchiseGroup): string =>
+  group.members.length > 1 && group.franchiseKey != null
+    ? `/series/${group.franchiseKey}`
+    : `/anime/${group.members[0].id}`;
+
+/** A group's headline: the series title, or a standalone title's own name. */
+export const groupTitle = (group: FranchiseGroup): string =>
+  group.members.length > 1 ? group.title : group.members[0].name;
+
+/**
  * Human-readable release year span for a franchise, e.g. "2013" or
  * "2013–2023". Returns null when no member has a known year.
  */

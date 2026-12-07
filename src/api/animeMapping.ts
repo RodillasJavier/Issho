@@ -32,6 +32,14 @@ const stripHtml = (html: string): string =>
     .trim();
 
 /**
+ * The name an AniList title goes by in Issho: English, else romaji. Shared by
+ * the import mapping and every pre-import display (search rows, cards), so a
+ * result is called the same thing before and after it's imported.
+ */
+export const anilistDisplayTitle = (media: AniListMedia): string | null =>
+  media.title.english ?? media.title.romaji;
+
+/**
  * Convert AniList media to our database format. Prefers English titles when
  * available; stores the native (Japanese) title alongside.
  *
@@ -44,7 +52,7 @@ export const mapAniListToAnime = (
   franchise?: FranchiseInfo
 ): AnimeInsert => {
   return {
-    name: media.title.english ?? media.title.romaji ?? String(media.id),
+    name: anilistDisplayTitle(media) ?? String(media.id),
     name_japanese: media.title.native,
     anilist_id: media.id,
     mal_id: media.idMal,

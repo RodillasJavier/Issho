@@ -35,7 +35,7 @@ export const DetailHero = ({
   statusBadge,
   genres,
   description,
-  backHref = "/anime",
+  backHref = "/search",
   backLabel = "Back",
 }: DetailHeroProps) => {
   const [expanded, setExpanded] = useState(false);

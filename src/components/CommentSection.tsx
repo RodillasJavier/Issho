@@ -4,14 +4,20 @@
  * Component for displaying and adding comments to an entry: heading with a
  * live count, a sort control, a composer card, the threaded comment list
  * (first few shown, expandable), and sign-in gating for anonymous viewers.
+ *
+ * The composer sits collapsed as a one-line field and expands (taller box,
+ * spoiler hint, Post button) only while focused or holding a draft, so an
+ * entry page with no comments doesn't open on an empty text box.
  */
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { Link } from "react-router";
 import { Send } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CommentItem } from "./CommentItem";
 import { CommentSortTabs } from "./CommentSortTabs";
 import { UserAvatar } from "./UserAvatar";
+import { Button } from "./ui/Button";
 import { getProfileById } from "../services/supabase/profiles";
 import {
   commentsQueryKey,
@@ -24,6 +30,7 @@ import {
 } from "../services/supabase/entries";
 import { buildCommentTree, sortComments } from "../utils/comments";
 import type { CommentSort } from "../constants/commentSort";
+import { cn, control } from "../styles/tokens";
 import type { Entry } from "../types/database.types";
 
 // #region Types
@@ -47,6 +54,8 @@ export const CommentSection = ({
   const [newCommentText, setNewCommentText] = useState<string>("");
   const [showAll, setShowAll] = useState<boolean>(false);
   const [sort, setSort] = useState<CommentSort>("top");
+  const [composerFocused, setComposerFocused] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
@@ -92,10 +101,21 @@ export const CommentSection = ({
       return;
     }
 
-    mutate(newCommentText.trim());
-
-    setNewCommentText("");
+    // Clear only once the post lands, so a failed post keeps the draft (and
+    // the expanded composer) for a retry — and only if the box still holds
+    // what was sent, so anything typed while it was posting survives.
+    const posted = newCommentText.trim();
+    mutate(posted, {
+      onSuccess: () => {
+        if (textareaRef.current?.value.trim() !== posted) return;
+        setNewCommentText("");
+        // Collapses the composer via the textarea's onBlur.
+        textareaRef.current.blur();
+      },
+    });
   };
+
+  const composerExpanded = composerFocused || newCommentText.trim() !== "";
 
   // Memoized so typing in the composer (which re-renders this component on
   // every keystroke via newCommentText state) doesn't re-walk and re-sort
@@ -122,27 +142,20 @@ export const CommentSection = ({
   return (
     <div>
       {/* Heading */}
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 640 640"
-              fill="currentColor"
-              className="w-4 text-rose-400"
-            >
-              <path d="M576 304C576 436.5 461.4 544 320 544C282.9 544 247.7 536.6 215.9 523.3L97.5 574.1C88.1 578.1 77.3 575.8 70.4 568.3C63.5 560.8 62 549.8 66.8 540.8L115.6 448.6C83.2 408.3 64 358.3 64 304C64 171.5 178.6 64 320 64C461.4 64 576 171.5 576 304z" />
-            </svg>
-            <h3 className="text-xl font-semibold text-white">Comments</h3>
-            <span className="rounded-full border border-neutral-800 bg-neutral-950 px-2 py-0.5 font-mono text-[11px] text-neutral-400">
-              {user ? (comments?.length ?? 0) : (commentCount ?? 0)}
-            </span>
-          </div>
-          <p className="mt-1 text-sm text-neutral-500">
-            {user
-              ? "Join the conversation about this entry."
-              : "Sign in to read and join the conversation."}
-          </p>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-2">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 640 640"
+            fill="currentColor"
+            className="w-4 text-rose-400"
+          >
+            <path d="M576 304C576 436.5 461.4 544 320 544C282.9 544 247.7 536.6 215.9 523.3L97.5 574.1C88.1 578.1 77.3 575.8 70.4 568.3C63.5 560.8 62 549.8 66.8 540.8L115.6 448.6C83.2 408.3 64 358.3 64 304C64 171.5 178.6 64 320 64C461.4 64 576 171.5 576 304z" />
+          </svg>
+          <h2 className="text-xl font-semibold text-content">Comments</h2>
+          <span className="rounded-full border border-line bg-surface px-2 py-0.5 font-mono text-xs text-content-muted">
+            {user ? (comments?.length ?? 0) : (commentCount ?? 0)}
+          </span>
         </div>
 
         {user && commentTree.length > 0 && (
@@ -154,9 +167,15 @@ export const CommentSection = ({
       {user ? (
         <form
           onSubmit={handleSubmit}
-          className="rounded-xl border border-neutral-800 bg-neutral-950 p-4 transition-colors focus-within:border-rose-400/50 focus-within:ring-1 focus-within:ring-rose-400/20"
+          className={`rounded-xl border bg-surface transition-colors ${
+            composerExpanded
+              ? "border-accent-line/50 p-4 ring-1 ring-accent-line/20"
+              : "border-line px-3 py-2.5 hover:border-line-strong"
+          }`}
         >
-          <div className="flex gap-3">
+          <div
+            className={`flex gap-3 ${composerExpanded ? "items-start" : "items-center"}`}
+          >
             <UserAvatar
               username={ownProfile?.username ?? "?"}
               avatarUrl={ownProfile?.avatar_url ?? null}
@@ -169,36 +188,68 @@ export const CommentSection = ({
               </label>
               <textarea
                 id="comment"
+                ref={textareaRef}
                 value={newCommentText}
                 onChange={(e) => setNewCommentText(e.target.value)}
-                rows={3}
-                placeholder="Share your thoughts..."
-                className="min-h-[88px] w-full resize-y bg-transparent py-1 text-sm leading-6 text-white outline-none placeholder:text-neutral-600"
+                onFocus={() => setComposerFocused(true)}
+                onBlur={() => setComposerFocused(false)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape" && !newCommentText.trim()) {
+                    e.currentTarget.blur();
+                  }
+                }}
+                rows={composerExpanded ? 3 : 1}
+                placeholder="Add a comment…"
+                className={`block w-full bg-transparent text-sm leading-6 text-content outline-none placeholder:text-content-faint ${
+                  composerExpanded
+                    ? "min-h-22 resize-y py-1"
+                    : "resize-none py-1.5"
+                }`}
               />
-              <div className="mt-2 flex items-center justify-between border-t border-neutral-800 pt-3">
-                <p className="text-xs text-neutral-600">
-                  Be kind and keep spoilers tagged.
-                </p>
-                <button
-                  type="submit"
-                  disabled={!newCommentText.trim() || isPending}
-                  className="flex items-center gap-1.5 rounded-md bg-rose-500 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-rose-400 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
-                >
-                  {isPending ? "Posting..." : "Post comment"}
-                  {!isPending && <Send className="size-3.5" />}
-                </button>
-              </div>
             </div>
           </div>
 
+          {composerExpanded && (
+            <div className="mt-3 flex items-center justify-between gap-3 border-t border-line-subtle pt-3 pl-11">
+              <p className="text-xs text-content-subtle">
+                Be kind and keep spoilers tagged.
+              </p>
+              <Button
+                type="submit"
+                icon={Send}
+                iconPosition="trailing"
+                loading={isPending}
+                // Keep focus (and so the expanded composer) on mousedown, so
+                // the click lands on the button instead of collapsing it away.
+                onMouseDown={(e) => e.preventDefault()}
+                disabled={!newCommentText.trim()}
+                className="shrink-0"
+              >
+                Post comment
+              </Button>
+            </div>
+          )}
+
           {isError && (
-            <p className="mt-2 text-sm text-red-400">Error posting comment.</p>
+            <p className="mt-2 text-sm text-danger">Error posting comment.</p>
           )}
         </form>
       ) : (
-        <p className="rounded-xl border border-neutral-800 bg-neutral-950 p-4 text-sm text-neutral-500">
-          You must be logged in to read or post comments
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-5 py-4">
+          <p className="text-sm text-content-muted">
+            Sign in to read and join the conversation.
+          </p>
+          <Link
+            to="/signin"
+            className={cn(
+              control.base,
+              control.size.md,
+              control.variant.primary
+            )}
+          >
+            Sign in
+          </Link>
+        </div>
       )}
 
       {/* Comments Display Section */}

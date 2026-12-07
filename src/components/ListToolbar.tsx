@@ -21,6 +21,8 @@ interface ListToolbarProps {
   onSortChange: (key: SortKey) => void;
   resultCount: number;
   totalCount: number;
+  /** What to call the cards in the unfiltered count ("57 series") */
+  countNoun: string;
   pageNumber: number;
   pageCount: number;
   onPrevPage: () => void;
@@ -36,6 +38,7 @@ export const ListToolbar = ({
   onSortChange,
   resultCount,
   totalCount,
+  countNoun,
   pageNumber,
   pageCount,
   onPrevPage,
@@ -89,7 +92,7 @@ export const ListToolbar = ({
               search that happens to match everything from reading identically
               to no search at all, which would leave this live region silent. */}
           {resultCount === totalCount && !query
-            ? `${totalCount} series`
+            ? `${totalCount} ${countNoun}`
             : `${resultCount} of ${totalCount}`}
         </span>
 

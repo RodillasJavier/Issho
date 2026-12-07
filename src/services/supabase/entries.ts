@@ -63,17 +63,26 @@ export const entriesQueryKey = (userId: string | undefined) =>
 /** Query key for the de-identified logged-out feed. */
 export const publicEntriesQueryKey = ["publicEntries"] as const;
 
-/** Attach anime rows (public data) to a set of entries, joined in memory. */
+const FEED_ANIME_COLUMNS =
+  "id, name, cover_image_url, franchise_title, franchise_key, banner_image_url";
+
+/**
+ * Attach anime rows (public data) to a set of entries, joined in memory.
+ * Feeds take the slim card columns; a single entry page asks for `*`, since
+ * it shows the format, year, episodes and description too.
+ */
 const attachAnime = async <T extends { anime_id: string }>(
-  entries: T[]
+  entries: T[],
+  columns: string = FEED_ANIME_COLUMNS
 ): Promise<(T & { anime?: AnimeData })[]> => {
   const animeIds = [...new Set(entries.map((entry) => entry.anime_id))];
-  const { data: animeData } = await supabase
+  const { data } = await supabase
     .from("anime")
-    .select(
-      "id, name, cover_image_url, franchise_title, franchise_key, banner_image_url"
-    )
+    .select(columns)
     .in("id", animeIds);
+  // A runtime column list defeats supabase-js's select-string typing; every
+  // option includes AnimeData's columns.
+  const animeData = data as unknown as AnimeData[] | null;
 
   return entries.map((entry) => ({
     ...entry,
@@ -140,7 +149,7 @@ export const fetchPublicEntry = async (
   const entries = (data ?? []) as PublicEntry[];
   if (entries.length === 0) return null;
 
-  return (await attachAnime(entries))[0] as PublicEntry;
+  return (await attachAnime(entries, "*"))[0] as PublicEntry;
 };
 
 /**

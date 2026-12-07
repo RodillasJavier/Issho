@@ -37,6 +37,8 @@ export const LIST_ENTRY_COPY: Record<
     noReviewText: string;
     /** Prefix on the detail-page status button, e.g. "Series: Watching". */
     statusPrefix: string;
+    /** Link to the season or series page, e.g. on the entry page's show card. */
+    viewLabel: string;
     /** Detail-page "add" button fill — filled for anime, outlined for a
      * series. Layered onto LIST_STATUS_BUTTON_BASE_CLASSNAME above, which
      * owns shape/sizing (both this and STATUS_COLORS only ever set color). */
@@ -56,6 +58,7 @@ export const LIST_ENTRY_COPY: Record<
     addButtonLabel: "Add to list",
     noReviewText: "No review added.",
     statusPrefix: "",
+    viewLabel: "View show",
     addButtonClassName: "bg-rose-500 text-white hover:bg-rose-600",
   },
   franchise: {
@@ -71,6 +74,7 @@ export const LIST_ENTRY_COPY: Record<
     addButtonLabel: "Track whole series",
     noReviewText: "No series review added.",
     statusPrefix: "Series: ",
+    viewLabel: "View series",
     addButtonClassName:
       "border border-rose-500/50 bg-neutral-800 text-white hover:bg-neutral-700",
   },

@@ -1,41 +1,50 @@
 /**
  * src/components/EntryDetail.tsx
  *
- * Single-post page: magazine-style article (banner art, title, review) with
- * an "Entry details" sidebar showing the author's LIVE tracking state — their
- * current status/rating for the season from user_anime_entries, plus series
- * context from user_franchise_entries — rather than values frozen into the
- * post. Frozen post values only appear as a fallback when the author no
- * longer tracks the anime.
+ * Single-post page, laid out around the post: banner, type eyebrow, title and
+ * byline, then the review, then comments. A sticky left rail (stacked inline
+ * between the review and the comments below `lg`) holds Back, the author's
+ * take — their LIVE status/rating for the season from user_anime_entries (or
+ * the series from user_franchise_entries), series progress, and the reactions
+ * — and a show card with the viewer's own list button. Frozen post values
+ * only appear as a labelled fallback when the author no longer tracks it.
  *
  * Two fetch paths. Signed in, it reads `entries` directly and RLS decides:
  * you get the row only if you wrote it or you're friends with whoever did,
  * so a link to a stranger's entry resolves to the not-visible state below.
  * Signed out, it goes through get_public_entry, which returns no author at
- * all — so the sidebar has no identity to show and falls back to the frozen
+ * all — so the rail has no identity to show and falls back to the frozen
  * post values.
  */
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
-import { Star } from "lucide-react";
+import { ArrowUpRight, EyeOff } from "lucide-react";
 import supabase from "../supabase-client";
 import { useAuth } from "../hooks/useAuth";
 import { fetchPublicEntry } from "../services/supabase/entries";
 import { BackButton } from "./BackButton";
 import { LikeButton } from "./LikeButton";
 import { CommentSection } from "./CommentSection";
+import { ListStatusButton } from "./ListStatusButton";
+import { EntryAuthorTake, type SeriesProgress } from "./EntryAuthorTake";
+import { EntryShowCard } from "./EntryShowCard";
 import { Skeleton } from "./ui/Skeleton";
 import { getEntryTypeLabel } from "../constants/entryTypes";
-import { STATUS_LABELS, STATUS_COLORS } from "../constants/animeStatus";
+import { formatLabel } from "../constants/animeFormat";
+import { LIST_ENTRY_COPY } from "../constants/listEntry";
+import { WatchStatusBadge } from "./WatchStatusBadge";
 import { UserInfo } from "./UserInfo";
 import { EntryTypeIcon } from "./EntryTypeIcon";
-import {
-  getUserAnimeEntry,
-  countCompletedAnimeEntries,
-} from "../services/supabase/userAnimeList";
-import { getUserFranchiseEntry } from "../services/supabase/userFranchiseList";
+import { countCompletedAnimeEntries } from "../services/supabase/userAnimeList";
+import { listTargetQueryOptions } from "../services/supabase/userLists";
 import { useFranchiseMembers } from "../hooks/useFranchiseMembers";
-import { franchiseDisplayTitle } from "../utils/franchise";
+import {
+  franchiseDisplayTitle,
+  franchiseRootMember,
+  yearRangeLabel,
+} from "../utils/franchise";
+import { formatRelativeTime } from "../utils/formatRelativeTime";
+import { cn, control, surface, text } from "../styles/tokens";
 
 // #region Types
 import {
@@ -43,6 +52,7 @@ import {
   type Entry,
   type PublicEntry,
 } from "../types/database.types";
+import type { ListTarget } from "../types/listEntry";
 
 interface EntryDetailProps {
   entryId: string;
@@ -70,6 +80,11 @@ const fetchEntryById = async (id: string): Promise<Entry | null> => {
   return (data as Entry) ?? null;
 };
 
+const fullDateFormat = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "long",
+  timeStyle: "short",
+});
+
 export const EntryDetail = ({ entryId }: EntryDetailProps) => {
   const { user, initializing } = useAuth();
 
@@ -94,25 +109,70 @@ export const EntryDetail = ({ entryId }: EntryDetailProps) => {
 
   const authorId = data && hasAuthor(data) ? data.user_id : undefined;
   const animeId = data?.anime_id;
-  const franchiseKey = data?.anime?.franchise_key ?? null;
+  const animeFranchiseKey = data?.anime?.franchise_key ?? null;
+  const isOwnEntry = !!user && authorId === user.id;
+  // Series-level entries lead with the author's franchise tracking; per-season
+  // entries lead with the season.
+  const isSeriesEntry = !!data?.franchise_key;
 
-  // The author's current per-season entry — the live values the sidebar leads with
-  const { data: authorSeasonEntry, isLoading: seasonEntryLoading } = useQuery({
-    queryKey: ["userAnimeList", animeId, authorId],
-    queryFn: () => getUserAnimeEntry(animeId!, authorId!),
-    enabled: !!animeId && !!authorId,
+  const seasonTarget: ListTarget | null = animeId
+    ? { kind: "anime", anime_id: animeId }
+    : null;
+
+  // The author's current entries, through the same slot key the list button
+  // uses — on your own entry the two share one cache entry, so changing your
+  // status from the rail updates the take beside it. A series entry never
+  // reads the season slot.
+  const {
+    data: authorSeasonEntry,
+    isFetched: seasonEntryFetched,
+    isError: seasonEntryError,
+  } = useQuery(
+    listTargetQueryOptions(isSeriesEntry ? null : seasonTarget, authorId)
+  );
+
+  // A series entry is about the franchise it was posted to; a season entry
+  // follows its anime. If a series entry's franchise has since been emptied
+  // (its anime re-keyed into another chain), fall back to the anime's current
+  // franchise rather than rendering an empty series.
+  const postedMembers = useFranchiseMembers(
+    data?.franchise_key ?? animeFranchiseKey
+  );
+  const franchiseRekeyed =
+    isSeriesEntry &&
+    animeFranchiseKey != null &&
+    animeFranchiseKey !== data?.franchise_key &&
+    postedMembers.franchiseMembers?.length === 0;
+  const currentMembers = useFranchiseMembers(
+    franchiseRekeyed ? animeFranchiseKey : null
+  );
+  const franchiseKey = franchiseRekeyed
+    ? animeFranchiseKey
+    : (data?.franchise_key ?? animeFranchiseKey);
+  const { franchiseMembers, isMultiEntryFranchise } = franchiseRekeyed
+    ? currentMembers
+    : postedMembers;
+
+  const franchiseTarget: ListTarget | null =
+    franchiseKey != null
+      ? { kind: "franchise", franchise_key: franchiseKey }
+      : null;
+
+  // A series entry already proves the franchise is real, so it needn't wait
+  // on the members fetch; a season entry only wants the series row when the
+  // franchise has more than one member.
+  const franchiseQuery = listTargetQueryOptions(franchiseTarget, authorId);
+  const {
+    data: authorFranchiseEntry,
+    isFetched: franchiseEntryFetched,
+    isError: franchiseEntryError,
+  } = useQuery({
+    ...franchiseQuery,
+    enabled: franchiseQuery.enabled && (isSeriesEntry || isMultiEntryFranchise),
   });
 
-  const { franchiseMembers, isMultiEntryFranchise } =
-    useFranchiseMembers(franchiseKey);
-
-  const { data: authorFranchiseEntry } = useQuery({
-    queryKey: ["userFranchiseList", franchiseKey, authorId],
-    queryFn: () => getUserFranchiseEntry(franchiseKey!, authorId!),
-    enabled: franchiseKey != null && !!authorId && isMultiEntryFranchise,
-  });
-
-  const memberIds = (franchiseMembers ?? []).map((member) => member.id);
+  const members = franchiseMembers ?? [];
+  const memberIds = members.map((member) => member.id);
 
   const { data: completedSeasons = 0 } = useQuery({
     queryKey: ["userAnimeList", authorId, "completedCount", memberIds],
@@ -120,14 +180,21 @@ export const EntryDetail = ({ entryId }: EntryDetailProps) => {
     enabled: !!authorId && isMultiEntryFranchise && memberIds.length > 0,
   });
 
-  // Series-level entries lead with the author's franchise tracking; per-season
-  // entries lead with the season. Fall back to the frozen post values when the
-  // author no longer tracks it.
-  const isSeriesEntry = !!data?.franchise_key;
+  // Fall back to the frozen post values when the author no longer tracks it.
   const authorLiveEntry = isSeriesEntry
     ? authorFranchiseEntry
     : authorSeasonEntry;
+  const authorEntryFetched = isSeriesEntry
+    ? franchiseEntryFetched
+    : seasonEntryFetched;
+  // A failed read says nothing about whether the author still tracks it.
+  const authorEntryError = isSeriesEntry
+    ? franchiseEntryError
+    : seasonEntryError;
   const isLive = !!authorLiveEntry;
+  // Until the author's list answers, neither the live nor the frozen values
+  // are known to be the right ones.
+  const awaitingLive = !!authorId && !authorEntryFetched;
   const displayStatus = authorLiveEntry
     ? authorLiveEntry.status
     : (data?.status_value ?? null);
@@ -135,7 +202,7 @@ export const EntryDetail = ({ entryId }: EntryDetailProps) => {
     ? authorLiveEntry.rating
     : (data?.rating_value ?? null);
 
-  const seriesTitle = franchiseDisplayTitle(franchiseMembers ?? []);
+  const seriesTitle = franchiseDisplayTitle(members);
   // #endregion Component Logic
 
   // #region Render
@@ -152,291 +219,313 @@ export const EntryDetail = ({ entryId }: EntryDetailProps) => {
   // with — indistinguishable from a deleted entry, and deliberately so.
   if (!data) {
     return (
-      <div className="flex flex-col items-center justify-center gap-4 px-4 py-16 text-center">
-        <p className="text-lg text-gray-400">This entry isn't visible to you</p>
-        <p className="max-w-md text-sm text-gray-500">
-          {user
-            ? "It may have been deleted, or it belongs to someone you're not friends with."
-            : "Sign in to see entries from your friends."}
-        </p>
-        <Link
-          to={user ? "/" : "/signin"}
-          className="rounded-lg bg-rose-600 px-6 py-3 font-semibold text-white transition hover:bg-rose-700"
+      <div className="flex flex-col gap-6">
+        <BackButton href="/" />
+        <section
+          className={cn(
+            surface.card,
+            "mx-auto w-full max-w-md px-8 py-10 text-center"
+          )}
         >
-          {user ? "Back to feed" : "Sign in"}
-        </Link>
+          <div className="mx-auto grid size-12 place-items-center rounded-full border border-line bg-surface-sunken text-content-muted">
+            <EyeOff className="size-5" aria-hidden="true" />
+          </div>
+          <p className={cn(text.eyebrow, "mt-5")}>Entry</p>
+          <h1 className="mt-2.5 text-2xl font-semibold text-content">
+            This entry isn't visible to you
+          </h1>
+          <p className="mt-3 text-sm leading-6 text-content-muted">
+            {user
+              ? "It may have been deleted, or it belongs to someone you're not friends with."
+              : "Sign in to see entries from your friends."}
+          </p>
+          <Link
+            to={user ? "/" : "/signin"}
+            className={cn(
+              control.base,
+              control.size.md,
+              control.variant.primary,
+              "mt-6 px-6"
+            )}
+          >
+            {user ? "Back to feed" : "Sign in"}
+          </Link>
+        </section>
       </div>
     );
   }
 
-  const bannerUrl = data.anime?.banner_image_url ?? data.anime?.cover_image_url;
-  const ratingDegrees = displayRating ? displayRating * 36 : 0;
+  const anime = data.anime;
+  const profile = "profile" in data ? data.profile : null;
+  const authorName = profile?.username ?? null;
+  const bannerUrl = anime?.banner_image_url ?? anime?.cover_image_url;
+  const subjectTitle = isSeriesEntry
+    ? (seriesTitle ?? anime?.franchise_title ?? anime?.name)
+    : anime?.name;
+  const subjectHref = isSeriesEntry
+    ? `/series/${franchiseKey}`
+    : `/anime/${data.anime_id}`;
+  const subjectTarget = isSeriesEntry ? franchiseTarget : seasonTarget;
+
+  // Rail: the author's take. Signed out there is no author, so only the
+  // frozen post values remain.
+  let takeHeading = "At posting";
+  let sourceNote: string | undefined;
+  let frozenNote: string | undefined;
+  let seriesProgress: SeriesProgress | undefined;
+  if (authorId) {
+    takeHeading = isOwnEntry ? "Your take" : "Author's take";
+    const listOwner = isOwnEntry
+      ? "your"
+      : authorName
+        ? `${authorName}'s`
+        : "the author's";
+    if (isLive) {
+      sourceNote = `Live from ${listOwner} list.`;
+    } else if (authorEntryError) {
+      sourceNote = `Couldn't load ${listOwner} list — showing the values as posted.`;
+    } else if (!awaitingLive && (displayStatus || displayRating)) {
+      frozenNote = `As of posting — no longer in ${listOwner} list`;
+    }
+    if (isMultiEntryFranchise) {
+      seriesProgress = {
+        // A series entry's own status/rating are already the card's values.
+        row: isSeriesEntry
+          ? undefined
+          : {
+              status: authorFranchiseEntry?.status ?? null,
+              rating: authorFranchiseEntry?.rating ?? null,
+              pending: !franchiseEntryFetched,
+            },
+        completed: completedSeasons,
+        total: members.length,
+      };
+    }
+  }
+
+  // The viewer's list button: in the take card on your own entry (it *is*
+  // your take), in the show card on anyone else's.
+  const listButton =
+    user && subjectTarget ? (
+      <ListStatusButton
+        target={subjectTarget}
+        franchiseTitle={seriesTitle ?? undefined}
+        announce={false}
+      />
+    ) : undefined;
+
+  // Rail: the show card
+  const showMeta = isSeriesEntry
+    ? [
+        "Series",
+        yearRangeLabel(
+          members.flatMap((member) => (member.year ? [member.year] : []))
+        ),
+        members.length > 0 ? `${members.length} seasons` : null,
+      ]
+    : [
+        formatLabel(anime?.format),
+        anime?.year ? `${anime.year}` : null,
+        anime?.episode_count ? `${anime.episode_count} eps` : null,
+      ];
+  const showCover = isSeriesEntry
+    ? (franchiseRootMember(members, franchiseKey)?.cover_image_url ??
+      anime?.cover_image_url)
+    : anime?.cover_image_url;
+
+  const createdAt = new Date(data.created_at);
 
   return (
-    <div className="lg:grid lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-10">
-      {/* Entry Details Sidebar */}
-      <aside className="mb-8 lg:mb-0">
-        <div className="mb-4">
-          <BackButton href="/" />
-        </div>
+    <div className="lg:grid lg:grid-cols-[18rem_minmax(0,1fr)] lg:grid-rows-[auto_auto_1fr] lg:gap-x-10">
+      {/* Back sits at the top of the rail on lg; above the banner below it. */}
+      <div className="mb-4 lg:hidden">
+        <BackButton href="/" />
+      </div>
 
-        <p className="mb-4 text-[10px] font-semibold uppercase tracking-widest text-neutral-500">
-          Entry details
+      {/* Header */}
+      <header className="min-w-0 animate-[entry-fade-in_0.45s_ease-out] lg:col-start-2 lg:row-start-1">
+        {bannerUrl && (
+          <img
+            src={bannerUrl}
+            alt=""
+            className="h-44 w-full rounded-xl border border-line object-cover sm:h-64 lg:h-72"
+          />
+        )}
+
+        <p className={cn(text.eyebrow, "mt-6 flex items-center gap-2 sm:mt-8")}>
+          <EntryTypeIcon type={data.entry_type} className="size-3.5" />
+          {getEntryTypeLabel(data.entry_type)}
+          {isSeriesEntry && " · Series"}
         </p>
+        <Link
+          to={subjectHref}
+          className="group mt-3 inline-flex items-start gap-3 text-content transition-colors hover:text-accent-text-hover"
+        >
+          <h1 className="text-3xl leading-tight font-semibold tracking-tight sm:text-4xl lg:text-5xl">
+            {subjectTitle}
+          </h1>
+          <ArrowUpRight
+            className="mt-1.5 size-6 shrink-0 text-content-subtle transition-colors group-hover:text-accent-text-hover sm:mt-2 lg:mt-3 lg:size-7"
+            aria-hidden="true"
+          />
+        </Link>
 
-        {/* Author Card */}
-        <section className="rounded-xl border border-neutral-800 bg-neutral-950 p-4">
-          {!("profile" in data) || !data.profile ? (
-            <div className="flex items-center gap-2">
-              <div className="w-10 h-10 rounded-full bg-gray-600 flex items-center justify-center text-sm">
-                ?
-              </div>
-              <span className="text-md text-gray-400">Anonymous User</span>
-            </div>
-          ) : (
+        <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1">
+          {profile ? (
             <UserInfo
-              username={data.profile.username}
-              avatarUrl={data.profile.avatar_url}
+              username={profile.username}
+              avatarUrl={profile.avatar_url}
               size="md"
             />
-          )}
-
-          <p className="mt-2 flex items-center gap-1 text-[11px] font-medium uppercase tracking-widest text-rose-400">
-            <EntryTypeIcon type={data.entry_type} className="size-3" />
-            {getEntryTypeLabel(data.entry_type)}
-          </p>
-
-          {/* Live watch status */}
-          {displayStatus && (
-            <div className="mt-4 flex items-center justify-between border-t border-neutral-800 pt-3">
-              <span className="text-[10px] font-semibold uppercase tracking-widest text-neutral-500">
-                Watch status
-              </span>
+          ) : (
+            <span className="flex items-center gap-2">
               <span
-                className={`px-2.5 py-1 rounded text-xs font-semibold ${STATUS_COLORS[displayStatus]}`}
+                className="grid size-10 place-items-center rounded-full bg-line text-sm text-content-muted"
+                aria-hidden="true"
               >
-                {STATUS_LABELS[displayStatus]}
+                ?
               </span>
-            </div>
+              <span className="font-semibold text-content-muted">
+                Anonymous
+              </span>
+            </span>
           )}
-          {!isLive &&
-            !seasonEntryLoading &&
-            (displayStatus || displayRating) && (
-              <p className="mt-2 text-[11px] text-neutral-600">
-                As of posting — no longer in the author's list
-              </p>
-            )}
-        </section>
-
-        {/* Current Rating */}
-        <section className="mt-5 border-y border-neutral-800">
-          {/* Compact row below lg; the circular dial (unchanged) takes over
-              at lg+, where the sidebar becomes a fixed-width column rather
-              than a stacked mobile section. */}
-          <div className="py-4 lg:hidden">
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="text-[10px] font-semibold uppercase tracking-widest text-neutral-500">
-                {isLive ? "Current rating" : "Rating"}
-              </span>
-              {displayRating ? (
-                <p className="flex items-baseline gap-1">
-                  <span className="font-mono text-2xl font-semibold text-rose-400">
-                    {displayRating}
-                  </span>
-                  <span className="text-sm text-neutral-500">/10</span>
-                </p>
-              ) : (
-                <span className="font-mono text-lg text-neutral-600">—</span>
-              )}
-            </div>
-            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-neutral-800">
-              <div
-                className="h-full rounded-full bg-rose-500"
-                style={{
-                  width: `${displayRating ? (displayRating / 10) * 100 : 0}%`,
-                }}
-              />
-            </div>
-          </div>
-
-          <div className="hidden py-6 lg:block">
-            <p className="mb-3 text-center text-[10px] font-semibold uppercase tracking-widest text-neutral-500">
-              {isLive ? "Current rating" : "Rating"}
-            </p>
-            <div
-              className="mx-auto grid size-28 place-items-center rounded-full p-[5px] shadow-[0_0_28px_rgba(244,63,94,0.14)]"
-              style={{
-                background: `conic-gradient(#f43f5e 0deg ${ratingDegrees}deg, #262626 ${ratingDegrees}deg 360deg)`,
-              }}
-            >
-              <div className="grid size-full place-items-center rounded-full bg-neutral-950">
-                {displayRating ? (
-                  <p className="font-mono text-3xl font-semibold text-rose-400">
-                    {displayRating}
-                    <span className="ml-1 text-lg text-neutral-500">/10</span>
-                  </p>
-                ) : (
-                  <p className="font-mono text-2xl text-neutral-600">—</p>
-                )}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Series Context */}
-        {isMultiEntryFranchise && seriesTitle && (
-          <section className="mt-5 rounded-xl border border-neutral-800 bg-neutral-950 p-4">
-            <p className="text-[10px] font-semibold uppercase tracking-widest text-neutral-500">
-              Series
-            </p>
-            <p className="mt-1.5 text-sm font-semibold text-white line-clamp-2">
-              {seriesTitle}
-            </p>
-            <div className="mt-3 flex items-center gap-2 flex-wrap">
-              {authorFranchiseEntry ? (
-                <>
-                  <span
-                    className={`px-2.5 py-1 rounded text-xs font-semibold ${STATUS_COLORS[authorFranchiseEntry.status]}`}
-                  >
-                    {STATUS_LABELS[authorFranchiseEntry.status]}
-                  </span>
-                  {authorFranchiseEntry.rating && (
-                    <span className="flex items-center gap-1 text-yellow-500 text-sm font-semibold">
-                      <Star className="size-3.5 fill-current" />
-                      {authorFranchiseEntry.rating}/10
-                    </span>
-                  )}
-                </>
-              ) : (
-                <span className="px-2.5 py-1 rounded text-xs border border-neutral-700 text-neutral-400">
-                  No series status
-                </span>
-              )}
-            </div>
-            <p className="mt-2 text-xs text-neutral-500">
-              {completedSeasons} / {franchiseMembers?.length ?? 0} seasons
-              completed
-            </p>
-          </section>
-        )}
-
-        {/* Reactions */}
-        <div className="mt-5">
-          <LikeButton
-            entryId={entryId}
-            likesCount={data.likes_count}
-            dislikesCount={data.dislikes_count}
-          />
-        </div>
-      </aside>
-
-      {/* Article */}
-      <article className="min-w-0 animate-[entry-fade-in_0.45s_ease-out]">
-        {bannerUrl && (
-          <div className="overflow-hidden rounded-xl border border-neutral-800 shadow-2xl shadow-black/30">
-            <img
-              src={bannerUrl}
-              alt={data.anime?.name}
-              className="h-48 w-full object-cover sm:h-64 lg:h-72"
-            />
-          </div>
-        )}
-
-        <div className="mt-8 max-w-3xl">
-          <p className="mb-3 font-mono text-xs font-medium uppercase tracking-widest text-rose-400">
-            Anime journal entry
-          </p>
-          <Link
-            to={
-              isSeriesEntry
-                ? `/series/${data.franchise_key}`
-                : `/anime/${data.anime_id}`
-            }
-            className="block hover:text-rose-300 transition-colors"
+          {isOwnEntry && (
+            <span className="rounded border border-line px-1.5 py-0.5 font-mono text-xs tracking-wider text-content-muted uppercase">
+              You
+            </span>
+          )}
+          <span className="text-content-faint" aria-hidden="true">
+            ·
+          </span>
+          <time
+            dateTime={data.created_at}
+            title={fullDateFormat.format(createdAt)}
+            className="text-sm text-content-muted"
           >
-            <h1 className="text-3xl font-semibold text-white sm:text-4xl lg:text-5xl">
-              {isSeriesEntry
-                ? (seriesTitle ??
-                  data.anime?.franchise_title ??
-                  data.anime?.name)
-                : data.anime?.name}
-            </h1>
-          </Link>
+            {formatRelativeTime(data.created_at)}
+          </time>
+        </div>
+      </header>
 
-          <div className="mt-7 space-y-4">
-            {data.content ? (
-              <div className="border-l-2 border-rose-400 pl-5">
-                <p className="text-[15px] leading-8 text-neutral-300 sm:text-base">
-                  {data.content}
-                </p>
-              </div>
-            ) : data.entry_type === "status_update" && data.status_value ? (
-              <p className="text-lg text-neutral-300">
-                Marked as{" "}
-                <span className="font-semibold text-rose-400">
-                  {STATUS_LABELS[data.status_value]}
-                </span>
-              </p>
-            ) : data.entry_type === "rating" && data.rating_value ? (
-              <p className="text-lg text-neutral-300">
+      {/* Body */}
+      <div className="mt-7 min-w-0 lg:col-start-2 lg:row-start-2 lg:mt-8">
+        {data.content ? (
+          <p className="max-w-3xl text-base leading-8 whitespace-pre-line text-zinc-300 sm:text-lg">
+            {data.content}
+          </p>
+        ) : (
+          <>
+            {data.entry_type === "rating" && data.rating_value ? (
+              <p className="text-lg text-zinc-300">
                 Rated{" "}
-                <span className="font-semibold text-rose-400">
+                <span className="font-semibold text-accent-line">
                   {data.rating_value}/10
                 </span>{" "}
                 at the time of posting
               </p>
+            ) : data.status_value ? (
+              <p className="flex flex-wrap items-center gap-3 text-xl text-zinc-300">
+                Marked as
+                <WatchStatusBadge status={data.status_value} size="md" />
+              </p>
             ) : null}
-          </div>
 
-          <p className="mt-6 text-sm text-neutral-500">
-            Posted on {new Date(data.created_at).toLocaleDateString()}
-          </p>
+            {/* A post with no text still gets something to read. */}
+            {anime?.description && (
+              <section className="mt-7 max-w-3xl">
+                <h2 className={text.label}>About the show</h2>
+                <p className="mt-2.5 line-clamp-3 text-base leading-7 text-content-muted">
+                  {anime.description}
+                </p>
+                <Link
+                  to={subjectHref}
+                  className="mt-2 inline-block text-sm font-medium text-accent-line hover:text-accent-text-hover"
+                >
+                  More
+                </Link>
+              </section>
+            )}
+          </>
+        )}
+      </div>
+
+      {/* Rail */}
+      <aside
+        aria-label="Entry details"
+        className="mt-8 flex flex-col gap-3 lg:sticky lg:top-24 lg:col-start-1 lg:row-span-3 lg:row-start-1 lg:mt-0 lg:gap-4 lg:self-start"
+      >
+        <div className="hidden lg:block">
+          <BackButton
+            href="/"
+            className="-mt-2.5 -mb-2 inline-flex h-11 cursor-pointer items-center gap-2 pr-2 text-sm font-medium text-content-muted transition-colors hover:text-content"
+          />
         </div>
 
-        {/* Comments */}
-        <div className="mt-12 max-w-3xl border-t border-neutral-800 pt-8">
-          <CommentSection entryId={entryId} commentCount={data.comment_count} />
-        </div>
-      </article>
+        <EntryAuthorTake
+          heading={takeHeading}
+          status={displayStatus}
+          statusControl={isOwnEntry ? listButton : undefined}
+          rating={displayRating}
+          pending={awaitingLive}
+          sourceNote={sourceNote}
+          frozenNote={frozenNote}
+          series={seriesProgress}
+        >
+          <LikeButton
+            entryId={entryId}
+            entryType={data.entry_type}
+            likesCount={data.likes_count}
+            dislikesCount={data.dislikes_count}
+          />
+        </EntryAuthorTake>
+
+        <EntryShowCard
+          title={subjectTitle ?? "Untitled"}
+          coverUrl={showCover}
+          meta={showMeta.filter(Boolean).join(" · ") || null}
+          href={subjectHref}
+          linkLabel={
+            LIST_ENTRY_COPY[isSeriesEntry ? "franchise" : "anime"].viewLabel
+          }
+          listControl={isOwnEntry ? undefined : listButton}
+        />
+      </aside>
+
+      {/* Comments */}
+      <div className="mt-12 min-w-0 border-t border-line pt-8 lg:col-start-2 lg:row-start-3">
+        <CommentSection entryId={entryId} commentCount={data.comment_count} />
+      </div>
     </div>
   );
 };
 // #endregion Render
 
-// Shaped to roughly match the sidebar+article layout above, so there's no
+// Shaped to roughly match the rail + main layout above, so there's no
 // dramatic collapse-then-expand once the real entry loads.
 function EntryDetailSkeleton() {
   return (
-    <div className="lg:grid lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-10">
-      <div className="mb-8 lg:mb-0">
-        <Skeleton className="mb-4 h-5 w-16" />
-        <div className="rounded-xl border border-neutral-800 bg-neutral-950 p-4">
-          <Skeleton className="h-10 w-32" />
+    <div className="lg:grid lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-x-10">
+      <div className="hidden flex-col gap-4 lg:flex">
+        <Skeleton className="h-6 w-16" />
+        <div className={cn(surface.card, "p-5")}>
+          <Skeleton className="h-3 w-24" />
+          <Skeleton className="mt-5 h-6 w-full" />
+          <Skeleton className="mt-4 h-8 w-full" />
+          <Skeleton className="mt-6 h-11 w-full" />
+        </div>
+        <div className={cn(surface.card, "p-5")}>
+          <Skeleton className="h-24 w-17" />
           <Skeleton className="mt-4 h-4 w-24" />
-        </div>
-        <div className="mt-5 border-y border-neutral-800">
-          <div className="py-4 lg:hidden">
-            <Skeleton className="h-6 w-full" />
-            <Skeleton className="mt-2.5 h-1.5 w-full rounded-full" />
-          </div>
-          <div className="hidden py-6 lg:block">
-            <Skeleton className="mx-auto size-28 rounded-full" />
-          </div>
-        </div>
-        <div className="mt-5 rounded-xl border border-neutral-800 bg-neutral-950 p-4">
-          <Skeleton className="h-4 w-16" />
-          <Skeleton className="mt-2 h-5 w-40" />
         </div>
       </div>
 
       <div className="min-w-0">
-        <Skeleton className="h-48 w-full sm:h-64 lg:h-72" />
-        <Skeleton className="mt-8 h-10 w-3/4" />
-        <Skeleton className="mt-7 h-24 w-full" />
-        <div className="mt-12 border-t border-neutral-800 pt-8">
-          <Skeleton className="h-6 w-32" />
-          <Skeleton className="mt-4 h-20 w-full" />
-        </div>
+        <Skeleton className="h-44 w-full sm:h-64 lg:h-72" />
+        <Skeleton className="mt-8 h-3 w-24" />
+        <Skeleton className="mt-4 h-10 w-3/4" />
+        <Skeleton className="mt-5 h-10 w-48" />
+        <Skeleton className="mt-8 h-24 w-full max-w-3xl" />
       </div>
     </div>
   );

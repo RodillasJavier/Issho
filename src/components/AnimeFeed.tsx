@@ -25,10 +25,8 @@ import {
   entriesQueryKey,
   fetchEntriesWithCounts,
 } from "../services/supabase/entries";
-import {
-  getUserAnimeEntry,
-  fetchUserAnimeStatuses,
-} from "../services/supabase/userAnimeList";
+import { fetchUserAnimeStatuses } from "../services/supabase/userAnimeList";
+import { listTargetQueryOptions } from "../services/supabase/userLists";
 import {
   ANIME_METADATA_STALE_TIME,
   useFranchiseMembers,
@@ -64,11 +62,9 @@ export const AnimeFeed = ({ animeId }: AnimeFeedProps) => {
     [allEntries, animeId]
   );
 
-  const { data: listEntry } = useQuery({
-    queryKey: ["userAnimeList", animeId, user?.id],
-    queryFn: () => getUserAnimeEntry(animeId, user!.id),
-    enabled: !!user,
-  });
+  const { data: listEntry } = useQuery(
+    listTargetQueryOptions({ kind: "anime", anime_id: animeId }, user?.id)
+  );
 
   const {
     data: anime,

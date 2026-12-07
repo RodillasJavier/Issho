@@ -52,6 +52,22 @@ export const userListQueryKey = (userId: string | undefined) =>
   ["userList", userId] as const;
 
 /**
+ * Query key for one user's entry in one list slot, holding the `ListEntry`
+ * that `getListEntry` returns. Shared by every reader of a single slot (the
+ * detail-page list button, the entry page's author's take) so that when two
+ * of them address the same user and slot they share one cache entry of one
+ * shape — and a write from either refreshes both. The prefixes match the
+ * table-level keys in `listInvalidationKeys`, so list writes invalidate it.
+ */
+export const listTargetQueryKey = (
+  target: ListTarget,
+  userId: string | undefined
+) =>
+  target.kind === "franchise"
+    ? (["userFranchiseList", target.franchise_key, userId] as const)
+    : (["userAnimeList", target.anime_id, userId] as const);
+
+/**
  * Query keys that change whenever a list entry is added, updated, or
  * removed. Shared by every write surface (the detail-page list button,
  * search results, the profile edit modal) so cache invalidation can't drift
@@ -105,6 +121,26 @@ export const getListEntry = async (
   const row = await getUserAnimeEntry(target.anime_id, userId);
   return row ? toAnimeListEntry(row) : null;
 };
+
+/**
+ * `useQuery` options for one user's entry in one list slot: the shared
+ * `listTargetQueryKey` paired with the `getListEntry` that fills it, so no
+ * reader can key one slot and fetch another. Disabled until both a target
+ * and a user exist; a null target gets an inert placeholder key. Callers
+ * with extra preconditions override `enabled`.
+ * @param target the season or series, or null when there is none
+ * @param userId uuid of the user whose entry to read
+ */
+export const listTargetQueryOptions = (
+  target: ListTarget | null,
+  userId: string | undefined
+) => ({
+  queryKey: target
+    ? listTargetQueryKey(target, userId)
+    : (["listTarget", null] as const),
+  queryFn: () => getListEntry(target!, userId!),
+  enabled: !!target && !!userId,
+});
 
 /**
  * What one season's status may imply about the series it belongs to.

@@ -30,7 +30,7 @@ import {
   entriesQueryKey,
   fetchEntriesWithCounts,
 } from "../services/supabase/entries";
-import { getUserFranchiseEntry } from "../services/supabase/userFranchiseList";
+import { listTargetQueryOptions } from "../services/supabase/userLists";
 import { fetchUserAnimeStatuses } from "../services/supabase/userAnimeList";
 
 export const FranchisePage = () => {
@@ -45,11 +45,12 @@ export const FranchisePage = () => {
     validKey ? franchiseKey : null
   );
 
-  const { data: franchiseEntry } = useQuery({
-    queryKey: ["userFranchiseList", franchiseKey, user?.id],
-    queryFn: () => getUserFranchiseEntry(franchiseKey, user!.id),
-    enabled: !!user && validKey,
-  });
+  const { data: franchiseEntry } = useQuery(
+    listTargetQueryOptions(
+      validKey ? { kind: "franchise", franchise_key: franchiseKey } : null,
+      user?.id
+    )
+  );
 
   const memberIds = useMemo(
     () => (franchiseMembers ?? []).map((member) => member.id),

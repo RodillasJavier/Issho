@@ -8,6 +8,10 @@
  * show, but the counts themselves aren't identifying — they fall back to
  * `likesCount`/`dislikesCount`, the aggregates the entry fetch (get_public_entry)
  * already computed, so the number here matches what the public feed shows.
+ *
+ * Wording depends on the entry type (`getReactionLabels`): reviews ask
+ * "Agree with this review?", other types get icon-only thumbs. Rendered as the
+ * footer of the entry page's author's-take card.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ThumbsUp, ThumbsDown } from "lucide-react";
@@ -17,11 +21,14 @@ import {
   applyVoteToEntriesCache,
   entriesQueryKey,
 } from "../services/supabase/entries";
-import type { Entry } from "../types/database.types";
+import { getReactionLabels } from "../constants/entryTypes";
+import { cn, focusRing } from "../styles/tokens";
+import type { Entry, EntryType } from "../types/database.types";
 
 // #region Types
 interface LikeButtonProps {
   entryId: string;
+  entryType: EntryType;
   /** Aggregated counts from the entry fetch, used only when signed out. */
   likesCount?: number;
   dislikesCount?: number;
@@ -31,6 +38,7 @@ interface LikeButtonProps {
 // #region Component Logic
 export const LikeButton = ({
   entryId,
+  entryType,
   likesCount,
   dislikesCount,
 }: LikeButtonProps) => {
@@ -71,15 +79,12 @@ export const LikeButton = ({
   // #endregion Component Logic
 
   // #region Render
-  if (isLoading) {
-    return <div>Loading votes...</div>;
-  }
-
   if (error) {
     console.error(error);
-    return <div>Error loading post: {error.message}</div>;
+    return <p className="text-sm text-danger">Couldn't load reactions.</p>;
   }
 
+  const labels = getReactionLabels(entryType);
   const likes = user
     ? votes?.filter((v) => v.vote === 1).length || 0
     : (likesCount ?? 0);
@@ -88,48 +93,49 @@ export const LikeButton = ({
     : (dislikesCount ?? 0);
 
   const buttonClasses = (active: boolean) =>
-    `flex items-center justify-between gap-2 rounded-lg border px-3 py-2.5 text-xs font-medium transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
+    cn(
+      "flex h-11 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60",
+      focusRing,
       active
-        ? "border-rose-400/50 bg-rose-400/10 text-rose-200"
-        : "border-neutral-800 bg-neutral-950 text-neutral-400 hover:border-neutral-700 hover:bg-neutral-800 hover:text-white"
-    }`;
+        ? "border-accent-line/50 bg-accent/10 text-accent-text-hover"
+        : "border-line bg-surface text-content-muted hover:border-line-strong hover:text-content"
+    );
+
+  const buttons = [
+    { value: 1 as const, label: labels.up, Icon: ThumbsUp, count: likes },
+    {
+      value: -1 as const,
+      label: labels.down,
+      Icon: ThumbsDown,
+      count: dislikes,
+    },
+  ];
 
   return (
     <div>
-      <div className="mb-2.5 flex items-center justify-between">
-        <p className="text-[10px] font-semibold uppercase tracking-widest text-neutral-500">
-          Reaction
-        </p>
-        <p className="text-[11px] text-neutral-600">Was this helpful?</p>
-      </div>
+      <p className="mb-2.5 text-sm text-content-muted">{labels.prompt}</p>
       <div className="grid grid-cols-2 gap-2">
-        <button
-          aria-pressed={Number(userVote) === 1}
-          disabled={!user || isPending}
-          title={!user ? "Sign in to react" : undefined}
-          className={buttonClasses(Number(userVote) === 1)}
-          onClick={() => mutate(1)}
-        >
-          <span className="flex items-center gap-1.5">
-            <ThumbsUp className="size-3.5" />
-            Helpful
-          </span>
-          <span className="font-mono text-neutral-500">{likes}</span>
-        </button>
-
-        <button
-          aria-pressed={Number(userVote) === -1}
-          disabled={!user || isPending}
-          title={!user ? "Sign in to react" : undefined}
-          className={buttonClasses(Number(userVote) === -1)}
-          onClick={() => mutate(-1)}
-        >
-          <span className="flex items-center gap-1.5">
-            <ThumbsDown className="size-3.5" />
-            Not helpful
-          </span>
-          <span className="font-mono text-neutral-500">{dislikes}</span>
-        </button>
+        {buttons.map(({ value, label, Icon, count }) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={Number(userVote) === value}
+            // Named explicitly so icon-only thumbs have a label, and so a
+            // signed-out screen reader hears why the button is dimmed (the
+            // `title` tooltip isn't announced).
+            aria-label={`${label}, ${isLoading ? "loading" : count}${user ? "" : " (sign in to react)"}`}
+            disabled={!user || isPending || isLoading}
+            title={!user ? "Sign in to react" : label}
+            className={buttonClasses(Number(userVote) === value)}
+            onClick={() => mutate(value)}
+          >
+            <Icon className="size-4" aria-hidden="true" />
+            {labels.showText && label}
+            <span className="font-mono text-content-subtle">
+              {isLoading ? "–" : count}
+            </span>
+          </button>
+        ))}
       </div>
     </div>
   );

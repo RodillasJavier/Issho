@@ -55,6 +55,33 @@ export const getEntryVerbPhrase = (type: string): string => {
   }
 };
 
+export interface ReactionLabels {
+  /** Visible prompt above the buttons. */
+  prompt: string;
+  /** Accessible name / tooltip for the up and down votes. */
+  up: string;
+  down: string;
+  /** Whether the buttons show their label as text, or the thumb icon only. */
+  showText: boolean;
+}
+
+/**
+ * Wording for an entry's up/down votes. A review is an opinion you can agree
+ * with; a status update or rating isn't, so those get plain thumbs. Shared by
+ * the entry page and the feed cards so both describe a vote the same way.
+ * @param type The entry type.
+ * @returns The prompt and per-button labels.
+ */
+export const getReactionLabels = (type: string): ReactionLabels =>
+  type === "review"
+    ? {
+        prompt: "Agree with this review?",
+        up: "Agree",
+        down: "Disagree",
+        showText: true,
+      }
+    : { prompt: "React", up: "Like", down: "Dislike", showText: false };
+
 /**
  * Format an entry as a short activity blurb, e.g. "shared a review · 42m ago".
  * @param entry The entry's type and timestamp.

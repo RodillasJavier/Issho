@@ -5,6 +5,7 @@
  * are shared; only the words change, so they live here rather than in a
  * second copy of each component.
  */
+import type { MediaType } from "../types/database.types";
 import type { ListEntryKind } from "../types/listEntry";
 
 /** Shared by the Create composer and the list edit modal's review textareas. */
@@ -22,29 +23,28 @@ export const REVIEW_MAX = 2000;
 export const LIST_STATUS_BUTTON_BASE_CLASSNAME =
   "inline-flex w-full items-center justify-center gap-1.5 rounded-md px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400";
 
-export const LIST_ENTRY_COPY: Record<
-  ListEntryKind,
-  {
-    modalEyebrow: string;
-    modalSubtitle: string;
-    statusHeading: string;
-    ratingHint: string;
-    notesHeading: string;
-    notesPlaceholder: string;
-    removeLabel: string;
-    removeConfirmText: string;
-    addButtonLabel: string;
-    noReviewText: string;
-    /** Prefix on the detail-page status button, e.g. "Series: Watching". */
-    statusPrefix: string;
-    /** Link to the season or series page, e.g. on the entry page's show card. */
-    viewLabel: string;
-    /** Detail-page "add" button fill — filled for anime, outlined for a
-     * series. Layered onto LIST_STATUS_BUTTON_BASE_CLASSNAME above, which
-     * owns shape/sizing (both this and STATUS_COLORS only ever set color). */
-    addButtonClassName: string;
-  }
-> = {
+interface ListEntryCopy {
+  modalEyebrow: string;
+  modalSubtitle: string;
+  statusHeading: string;
+  ratingHint: string;
+  notesHeading: string;
+  notesPlaceholder: string;
+  removeLabel: string;
+  removeConfirmText: string;
+  addButtonLabel: string;
+  noReviewText: string;
+  /** Prefix on the detail-page status button, e.g. "Series: Watching". */
+  statusPrefix: string;
+  /** Link to the season or series page, e.g. on the entry page's show card. */
+  viewLabel: string;
+  /** Detail-page "add" button fill — filled for anime, outlined for a
+   * series. Layered onto LIST_STATUS_BUTTON_BASE_CLASSNAME above, which
+   * owns shape/sizing (both this and STATUS_COLORS only ever set color). */
+  addButtonClassName: string;
+}
+
+const LIST_ENTRY_COPY: Record<ListEntryKind, ListEntryCopy> = {
   anime: {
     modalEyebrow: "Edit entry",
     modalSubtitle: "Update where you are, your score, and your thoughts.",
@@ -79,3 +79,24 @@ export const LIST_ENTRY_COPY: Record<
       "border border-rose-500/50 bg-neutral-800 text-white hover:bg-neutral-700",
   },
 };
+
+// The few lines of the per-title copy that name the medium. Series-level
+// entries are anime only (manga is flat), so they have no manga wording.
+const MANGA_ENTRY_COPY: Partial<ListEntryCopy> = {
+  removeConfirmText: "Remove this manga from your list?",
+  viewLabel: "View manga",
+};
+
+/**
+ * The copy for one list level on one of the two sites.
+ * @param kind per-title ("anime") or series-level ("franchise") entry
+ * @param media the medium of the title; ignored for series entries
+ * @returns the wording every list surface shares
+ */
+export const listEntryCopy = (
+  kind: ListEntryKind,
+  media: MediaType
+): ListEntryCopy =>
+  kind === "anime" && media === "manga"
+    ? { ...LIST_ENTRY_COPY.anime, ...MANGA_ENTRY_COPY }
+    : LIST_ENTRY_COPY[kind];

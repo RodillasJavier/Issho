@@ -123,6 +123,11 @@ What's asserted:
   else's folder is refused, and reads stay open to `anon` (avatars render on
   logged-out pages) without extending to any other bucket.
 
+- **Notifications** — the triggers tell the right person (and nobody for a
+  dislike, a self-action, or a reply into a thread the recipient can no longer
+  see), undoing the action deletes the row, only the recipient can read or mark
+  it read, and no client can insert, delete, or rewrite anything but `read_at`.
+
 The harness stands in a trimmed `storage` schema — `buckets`, `objects` and
 `foldername` — so the avatar policies can be applied and exercised against plain
 Postgres. It is not a faithful copy; keep it in step with the columns the storage

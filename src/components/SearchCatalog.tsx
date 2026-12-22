@@ -24,6 +24,7 @@ import { BackButton } from "./BackButton";
 import { Skeleton } from "./ui/Skeleton";
 import { Pagination } from "./ui/Pagination";
 import { Banner } from "./ui/Banner";
+import { EmptyState } from "./ui/EmptyState";
 import { TabList } from "./TabList";
 import { groupAnimeByFranchise } from "../utils/franchise";
 import {
@@ -364,14 +365,10 @@ export const SearchCatalog = () => {
             />
           </>
         ) : (
-          <div className="rounded-xl border border-dashed border-zinc-800 bg-zinc-950 px-5 py-16 text-center">
-            <p className="text-sm font-semibold text-zinc-200">
-              No anime in the database yet
-            </p>
-            <p className="mt-2 text-sm text-zinc-500">
-              Search for a title to add the first one.
-            </p>
-          </div>
+          <EmptyState
+            title="No anime in the database yet"
+            hint="Search for a title to add the first one."
+          />
         )}
       </section>
     </div>
@@ -470,21 +467,22 @@ const SearchResultsGrid = ({
     return (
       <>
         {aniListNote}
-        <div className="rounded-xl border border-dashed border-zinc-800 bg-zinc-950 px-5 py-16 text-center">
-          <p className="text-sm font-semibold text-zinc-200">
-            {scope === "list"
+        <EmptyState
+          title={
+            scope === "list"
               ? `Nothing on your list matches “${query}”`
-              : `Nothing called “${query}”`}
-          </p>
-          <p className="mt-2 text-sm text-zinc-500">
-            {showSignInHint
+              : `Nothing called “${query}”`
+          }
+          hint={
+            showSignInHint
               ? "Sign in to search AniList's full catalog for more titles."
               : query.length < MIN_REMOTE_QUERY_LENGTH
                 ? "Keep typing to search AniList too."
-                : "Try a different title, character, or alternate spelling."}
-          </p>
+                : "Try a different title, character, or alternate spelling."
+          }
+        >
           {showSignInHint && <SignInHintLink />}
-        </div>
+        </EmptyState>
       </>
     );
   }

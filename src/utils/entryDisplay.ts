@@ -6,16 +6,23 @@
  */
 import {
   hasAuthor,
+  type Anime,
   type Entry,
   type PublicEntry,
 } from "../types/database.types";
+
+/** The slice of an entry its title is derived from — any join that carries
+ * these fields can be named, not just a full feed entry. */
+type TitledEntry = Pick<Entry, "franchise_key"> & {
+  anime?: Pick<Anime, "name" | "franchise_title"> | null;
+};
 
 /**
  * The anime title an entry headlines with. A series-level entry is about the
  * whole franchise, so it shows the franchise title rather than its anchor
  * season's name.
  */
-export const getEntryAnimeTitle = (entry: Entry | PublicEntry): string =>
+export const getEntryAnimeTitle = (entry: TitledEntry): string =>
   (entry.franchise_key
     ? (entry.anime?.franchise_title ?? entry.anime?.name)
     : entry.anime?.name) ?? "Unknown Anime";

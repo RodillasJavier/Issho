@@ -5,6 +5,7 @@
  * mobile sheet): titles, meta lines, match highlighting, and the "Buzzing in
  * your circle" ranking. Kept free of React so they're unit-testable.
  */
+import { episodesLabel, joinMeta } from "./anime";
 import { formatRelativeTime } from "./formatRelativeTime";
 import {
   groupHref,
@@ -59,12 +60,6 @@ export type SearchSuggestion =
   | SeeAllSuggestion;
 // #endregion Types
 
-const episodesLabel = (episodes: number | null | undefined): string | null =>
-  episodes ? `${episodes} ${episodes === 1 ? "ep" : "eps"}` : null;
-
-const joinMeta = (parts: (string | number | null | undefined)[]): string =>
-  parts.filter((part) => part != null && part !== "").join(" · ");
-
 /** DOM id of a row, for the search input's aria-activedescendant. */
 export const suggestionDomId = (
   listboxId: string,
@@ -106,6 +101,10 @@ export const localSuggestion = (
   };
 };
 
+/** Row id of an AniList title, for matching one that's being opened. */
+export const remoteSuggestionId = (anilistId: number): string =>
+  `remote-${anilistId}`;
+
 export const remoteSuggestion = (media: AniListMedia): RemoteSuggestion => {
   const title = anilistDisplayTitle(media) ?? "Unknown anime";
   const altTitle =
@@ -114,7 +113,7 @@ export const remoteSuggestion = (media: AniListMedia): RemoteSuggestion => {
       : null;
   return {
     kind: "remote",
-    id: `remote-${media.id}`,
+    id: remoteSuggestionId(media.id),
     media,
     title,
     meta: joinMeta([

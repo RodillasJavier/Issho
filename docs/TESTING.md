@@ -34,7 +34,9 @@ Build fixtures with `src/test/factories.ts` rather than by hand — every builde
 takes a partial override, so a test states only the fields it cares about.
 Render components with `renderWithProviders` (`src/test/renderWithProviders.tsx`),
 which mirrors `main.tsx`'s provider order and injects the auth context directly.
-It returns a `location` probe for asserting on redirects.
+It returns a `location` probe for asserting on redirects. It renders the anime
+site unless told otherwise — pass `mediaMode: "manga"` for the manga site, and
+assert on the returned `setMediaMode` mock when the component switches.
 
 Two seams are worth knowing:
 
@@ -112,7 +114,11 @@ What's asserted:
   friendship even for a writer that bypasses RLS.
 - **The anonymous surface** — `get_public_feed`/`get_public_entry` callable by
   `anon` and *not* by members, `user_id` absent from their return type, the limit
-  clamped, and no direct read on any user-content table.
+  clamped, and no direct read on any user-content table. `get_public_feed`'s
+  `media_filter` (the manga site's logged-out feed) is checked against more
+  anime posts than the cap, so a filter applied *after* the limit fails; and
+  the grants are re-asserted on the two-argument signature, since replacing a
+  function drops them and the default is `EXECUTE` to everyone.
 - **`franchises`** readable by `anon` and select-only. Note this is asserted on
   the *grant*: the view's `GROUP BY` makes it non-auto-updatable, so an attempted
   write fails with `55000` before privileges are consulted — a Postgres
@@ -158,11 +164,13 @@ RLS, real Postgres. `supabase start` first, then `npm run test:e2e`.
 Accounts and fixtures come from `supabase/seed.sql`; `tests/e2e/helpers.ts`
 mirrors them. Alice and Bob are friends, **Carol is friends with nobody** — she
 is what makes "not visible" assertable. Password is `TestPass1!` for all three.
+The catalogue has both sites' titles: a two-season series and a film for anime,
+a manga and a manhwa for manga, with one post from Bob on each side.
 
 ### The seed is restored before every run
 
 The specs mutate shared state deliberately: `friends.spec` accepts a friendship,
-`lists.spec` adds to a list, `auth.spec` creates an account. So a run leaves the
+`lists.spec` and `manga.spec` add to a list, `auth.spec` creates an account. So a run leaves the
 database in a state where the *next* run's premises no longer hold — "Alice must
 not see Carol's entry" stops being a meaningful assertion once a previous run has
 made them friends.
@@ -191,7 +199,9 @@ whole suite is ~17s serially.
 Covered: sign-in and sign-up (through the real confirmation step — local
 `enable_confirmations` is set to `true` to match production), the friend request
 → accept visibility flip across two browser contexts, adding a season and the
-franchise row it seeds, series-level tracking, the anonymous public feed, and
+franchise row it seeds, series-level tracking, the anonymous public feed, the
+anime/manga site switch (feed, catalog, detail page, profile list and public
+feed each following the wordmark; a manga link switching site), and
 the two regressions worth pinning — `/settings` surviving a hard reload, and
 logged-out visitors getting a CTA rather than a redirect on protected-looking
 URLs.
@@ -203,6 +213,9 @@ Two gotchas worth knowing before adding a spec:
   seeded id.
 - Stat labels and similar are uppercased in CSS, so the DOM text is `Watching`
   even though the page reads `WATCHING`. Match case-insensitively.
+- Every browser context starts on the anime site. A spec about manga flips it
+  with `switchSite(page, "manga")` (`helpers.ts`), or just opens a `/manga/:id`
+  page, which switches by itself.
 
 ## Not covered yet
 

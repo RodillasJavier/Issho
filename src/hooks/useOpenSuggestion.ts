@@ -12,6 +12,7 @@ import { useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { importAnimeFromAniList } from "../api/animeImport";
 import { animeCatalogQueryKey } from "../services/supabase/anime";
+import { animeDetailPath } from "../utils/anime";
 import type { SearchSuggestion } from "../utils/searchSuggestions";
 
 /**
@@ -80,9 +81,9 @@ export function useOpenSuggestion(
       if (!activeRef.current || !isLatest()) return;
       // Only a search that actually led somewhere is worth recalling.
       onCommit(term);
-      navigate(`/anime/${anime.id}`);
+      navigate(animeDetailPath(anime));
     } catch (error) {
-      console.error("Error importing anime from AniList:", error);
+      console.error("Error importing from AniList:", error);
       if (isLatest()) {
         setOpenError("Couldn't open that title. Try again in a moment.");
       }

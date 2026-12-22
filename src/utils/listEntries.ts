@@ -20,8 +20,11 @@ import type {
   Anime,
   AnimeStatus,
   Franchise,
+  MediaType,
   UserAnimeEntry,
 } from "../types/database.types";
+import { formatLabel } from "../constants/animeFormat";
+import { lengthLabel } from "../constants/mediaCopy";
 import type { ListView } from "../constants/listView";
 
 // #region Types
@@ -44,8 +47,10 @@ export interface ProfileListCardModel {
   coverUrl: string | null;
   /** Release years across the group's known members */
   years: number[];
-  /** Episode count, for standalone shows only */
-  episodeCount: number | null;
+  /** Which site the card belongs to. Series cards are always anime. */
+  media: MediaType;
+  /** "12 eps" / "327 ch" / "One-shot", for standalone titles only */
+  lengthLabel: string | null;
   /** Comma-separated genres, for standalone shows only */
   genres: string | null;
   /** Effective status: the series row's, else derived from the seasons */
@@ -86,6 +91,34 @@ export const deriveSeriesStatus = (statuses: AnimeStatus[]): AnimeStatus => {
   return "not_started";
 };
 
+/**
+ * Which site a list entry belongs to. A series-level entry is anime by
+ * definition (manga is flat); a per-title entry follows its joined title, and
+ * counts as anime (the column's default) when the title didn't join.
+ */
+export const listEntryMedia = (entry: ListEntry): MediaType =>
+  entry.kind === "franchise" ? "anime" : (entry.anime?.media_type ?? "anime");
+
+/**
+ * A user's list narrowed to one site (see `listEntryMedia`). This splits a
+ * list the viewer was already allowed to read — it is display logic, not a
+ * privacy boundary.
+ *
+ * @param entries the user's entries at both levels, both sites
+ * @param media the site being shown
+ * @returns the entries that belong on that site
+ */
+export const listEntriesForMedia = (
+  entries: ListEntry[],
+  media: MediaType
+): ListEntry[] => entries.filter((entry) => listEntryMedia(entry) === media);
+
+/** A standalone card's length: a one-shot says so instead of "1 ch". */
+const cardLengthLabel = (anime: Anime): string | null =>
+  anime.media_type === "manga" && anime.format === "ONE_SHOT"
+    ? formatLabel(anime.format)
+    : lengthLabel(anime, true);
+
 /** Most recent of a set of timestamps, for a card built from several rows. */
 const latestTimestamp = (timestamps: (string | null | undefined)[]): string => {
   const present = timestamps.filter((value): value is string => value != null);
@@ -125,7 +158,9 @@ const cardFromSeasonGroup = (
     years: members
       .map((anime) => anime.year)
       .filter((year): year is number => year != null),
-    episodeCount: isFranchise ? null : (lead.anime?.episode_count ?? null),
+    media: lead.anime?.media_type ?? "anime",
+    lengthLabel:
+      isFranchise || !lead.anime ? null : cardLengthLabel(lead.anime),
     genres: isFranchise ? null : (lead.anime?.genres ?? null),
     status: isFranchise
       ? (franchiseEntry?.status ?? deriveSeriesStatus(seasonStatuses))
@@ -161,7 +196,8 @@ const cardFromFranchiseEntry = (
   years: [franchise?.first_year, franchise?.last_year].filter(
     (year): year is number => year != null
   ),
-  episodeCount: null,
+  media: "anime",
+  lengthLabel: null,
   genres: null,
   status: entry.status,
   rating: entry.rating,

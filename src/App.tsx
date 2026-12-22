@@ -52,6 +52,8 @@ export const router = createBrowserRouter(
         <Route path="/anime" element={<LegacyAnimeListRedirect />} />
         <Route path="/anime/create" element={<CreateAnimePage />} />
         <Route path="/anime/:id" element={<AnimePage />} />
+        {/* Same page: manga rows live in the anime table (media_type). */}
+        <Route path="/manga/:id" element={<AnimePage />} />
         <Route path="/series/:franchiseKey" element={<FranchisePage />} />
 
         {/* User Profiles */}

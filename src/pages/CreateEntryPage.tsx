@@ -4,8 +4,12 @@
  * Page for creating a new entry.
  */
 import { CreateEntry } from "../components/CreateEntry";
+import { MEDIA_COPY } from "../constants/mediaCopy";
+import { useMediaMode } from "../hooks/useMediaMode";
 
 export const CreateEntryPage = () => {
+  const { mode } = useMediaMode();
+
   return (
     <div className="mx-auto w-full max-w-6xl">
       <section className="mb-8 border-b border-zinc-800 pb-6">
@@ -16,8 +20,7 @@ export const CreateEntryPage = () => {
           Share an entry
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-500">
-          Pick a season or a whole series, mark where you are, and add your
-          thoughts.
+          {MEDIA_COPY[mode].composeSubtitle}
         </p>
       </section>
 

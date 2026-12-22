@@ -18,10 +18,12 @@ import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
 import { StatusOptionList } from "./StatusOptionList";
 import { RatingPicker } from "./RatingPicker";
 import { REVIEW_MAX } from "../constants/listEntry";
-import type { AnimeStatus } from "../types/database.types";
+import type { AnimeStatus, MediaType } from "../types/database.types";
 
 // #region Types
 export interface EntryEditModalProps<TPostSaveProps extends object = object> {
+  /** The title's medium, for the status options' wording. */
+  media: MediaType;
   eyebrow: string;
   title: string;
   subtitle: string;
@@ -57,6 +59,7 @@ export interface EntryEditModalProps<TPostSaveProps extends object = object> {
 
 // #region Component Logic
 export const EntryEditModal = <TPostSaveProps extends object = object>({
+  media,
   eyebrow,
   title,
   subtitle,
@@ -192,6 +195,7 @@ export const EntryEditModal = <TPostSaveProps extends object = object>({
               value={status}
               onChange={(next) => next && setStatus(next)}
               disabled={isBusy}
+              media={media}
             />
           </div>
         </section>

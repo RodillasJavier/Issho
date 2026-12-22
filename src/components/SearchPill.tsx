@@ -1,7 +1,7 @@
 /**
  * src/components/SearchPill.tsx
  *
- * The anime search box, in every place it appears: the navbar (collapsed to
+ * The search box (anime or manga, by site), in every place it appears: the navbar (collapsed to
  * an icon until the bar is hovered), the mobile search sheet, and the /search
  * page's own box on phones. A search field with a Browse segment built into
  * its right end, so the catalog is one click from anywhere without a
@@ -12,6 +12,8 @@ import type { InputHTMLAttributes, KeyboardEvent, Ref } from "react";
 import { Link } from "react-router";
 import { LayoutGridIcon, Loader2Icon, SearchIcon, XIcon } from "lucide-react";
 import { SEARCH_SHORTCUT_LABEL } from "../constants/search";
+import { useMediaMode } from "../hooks/useMediaMode";
+import { MEDIA_COPY } from "../constants/mediaCopy";
 import { cn, focusRing, radius } from "../styles/tokens";
 
 // #region Types
@@ -66,6 +68,7 @@ export const SearchPill = ({
   className,
 }: SearchPillProps) => {
   const isSheet = tone === "sheet";
+  const { noun } = MEDIA_COPY[useMediaMode().mode];
 
   return (
     <div
@@ -77,7 +80,7 @@ export const SearchPill = ({
       )}
     >
       <label
-        title={`Search anime (${SEARCH_SHORTCUT_LABEL})`}
+        title={`Search ${noun} (${SEARCH_SHORTCUT_LABEL})`}
         className={cn(
           "flex h-full min-w-0 flex-1 cursor-text items-center gap-2 pr-2",
           isSheet ? "pl-3.5" : "pl-2.75"
@@ -93,8 +96,8 @@ export const SearchPill = ({
           ref={inputRef}
           id={inputId}
           type="search"
-          aria-label="Search anime"
-          placeholder="Search anime"
+          aria-label={`Search ${noun}`}
+          placeholder={`Search ${noun}`}
           autoComplete="off"
           spellCheck={false}
           autoFocus={autoFocus}

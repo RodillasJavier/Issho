@@ -25,6 +25,8 @@ import { SearchSuggestions } from "./SearchSuggestions";
 import { useSearchCombobox } from "../hooks/useSearchCombobox";
 import { useSearchPageBox } from "../hooks/useSearchPageBox";
 import { useNavigationKey } from "../hooks/useNavigationKey";
+import { useMediaMode } from "../hooks/useMediaMode";
+import { anilistSearchQueryKey } from "../api/animeSearch";
 import { animeCatalogQueryKey } from "../services/supabase/anime";
 import { suggestionDomId } from "../utils/searchSuggestions";
 import { isComposingKey } from "../utils/keyboard";
@@ -192,12 +194,13 @@ const DropdownNavSearch = ({ inputRef }: NavSearchProps) => {
 const SearchPageNavSearch = ({ inputRef }: NavSearchProps) => {
   const { query, setQuery, settledQuery, handleKeyDown, browseActive } =
     useSearchPageBox();
+  const { mode } = useMediaMode();
   const { active, wrapperProps } = useFocusWithin();
   // Only this term's AniList request — not an older one still waiting out a
   // rate-limit retry.
   const fetching =
     useIsFetching({
-      queryKey: ["anilistSearch", settledQuery.trim()],
+      queryKey: anilistSearchQueryKey(settledQuery.trim(), mode),
       exact: true,
     }) + useIsFetching({ queryKey: animeCatalogQueryKey, exact: true });
 

@@ -8,7 +8,8 @@
  */
 import { Link } from "react-router";
 import { Check, Play, Star } from "lucide-react";
-import { STATUS_LABELS } from "../constants/animeStatus";
+import { statusLabel } from "../constants/animeStatus";
+import { getEntryMediaType } from "../utils/entryDisplay";
 import {
   getEntryActivityLabel,
   getEntryTypeLabel,
@@ -123,7 +124,7 @@ const FriendChannelCard = ({ entry }: { entry: Entry }) => {
               ) : entry.status_value === "watching" ? (
                 <Play className="size-3" />
               ) : null}
-              {STATUS_LABELS[entry.status_value]}
+              {statusLabel(entry.status_value, getEntryMediaType(entry))}
             </span>
           )}
           {entry.rating_value && (

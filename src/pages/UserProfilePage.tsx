@@ -1,13 +1,16 @@
 /**
  * src/pages/UserProfilePage.tsx
  *
- * Page to view a user's profile, anime list, and stats.
+ * Page to view a user's profile, list, and stats — the anime list on the
+ * anime site, the manga list on the manga site (both come from the same
+ * fetch; `listEntriesForMedia` splits them).
  *
- * By default the list is series-level: one card per franchise, or per
+ * By default the anime list is series-level: one card per franchise, or per
  * standalone show. The Series / Seasons / All toggle (`?view=`) re-derives
  * it per season or both (see `cardsForView`). It is fetched once and then
  * viewed, searched, sorted, filtered and paginated in memory, so none of
- * those interactions costs a request.
+ * those interactions costs a request. Manga is flat, so its list has no
+ * view toggle.
  *
  * Lists are friends-only: RLS on user_anime_entries/user_franchise_entries
  * returns nothing for a stranger's profile, so the friendship check here is
@@ -19,6 +22,8 @@ import { useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { SearchX } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
+import { useMediaMode } from "../hooks/useMediaMode";
+import { MEDIA_COPY } from "../constants/mediaCopy";
 import { useUrlPage } from "../hooks/useUrlPage";
 import { useUrlParam } from "../hooks/useUrlParam";
 import { useUrlSearchQuery } from "../hooks/useUrlSearchQuery";
@@ -44,6 +49,7 @@ import {
   cardMatchesSearch,
   cardsForView,
   franchiseKeysNeedingMembers,
+  listEntriesForMedia,
 } from "../utils/listEntries";
 import {
   DEFAULT_LIST_VIEW,
@@ -73,16 +79,22 @@ const ITEMS_PER_PAGE = 12;
 export const UserProfilePage = () => {
   const { username } = useParams<{ username: string }>();
   const { user, initializing } = useAuth();
+  const { mode } = useMediaMode();
+  const copy = MEDIA_COPY[mode];
   const [activeFilter, setActiveFilter] = useUrlParam<AnimeListFilter>(
     "filter",
     "all",
     isAnimeListFilter
   );
-  const [view, handleViewChange] = useUrlParam<ListView>(
+  const [urlView, handleViewChange] = useUrlParam<ListView>(
     "view",
     DEFAULT_LIST_VIEW,
     isListView
   );
+  // Manga has no series level, so there is nothing to toggle between: every
+  // card is a title ("all" is the view whose noun says so).
+  const hasViewLevels = mode === "anime";
+  const view: ListView = hasViewLevels ? urlView : "all";
   const [sortKey, handleSortChange] = useUrlParam<SortKey>(
     "sort",
     DEFAULT_SORT_KEY,
@@ -123,7 +135,7 @@ export const UserProfilePage = () => {
   const accessPending = initializing || (!isOwnProfile && friendshipLoading);
 
   const {
-    data: listEntries,
+    data: allListEntries,
     isLoading: listLoading,
     error: listError,
   } = useQuery({
@@ -131,6 +143,11 @@ export const UserProfilePage = () => {
     queryFn: () => fetchUserListEntries(profile!.id),
     enabled: !!profile?.id,
   });
+  // One fetch holds both sites' entries; everything below sees this site's.
+  const listEntries = useMemo(
+    () => allListEntries && listEntriesForMedia(allListEntries, mode),
+    [allListEntries, mode]
+  );
 
   // Series tracked with none of their seasons in the list carry no metadata of
   // their own. The franchises view derives title/art/year span in SQL, so this
@@ -144,6 +161,9 @@ export const UserProfilePage = () => {
     queryKey: ["franchises", orphanFranchiseKeys],
     queryFn: () => fetchFranchises(orphanFranchiseKeys),
     enabled: orphanFranchiseKeys.length > 0,
+    // Public metadata that only changes on import; without this, every
+    // switch back from the manga site (where there are no keys) refetches.
+    staleTime: 5 * 60 * 1000,
   });
 
   const seriesCards = useMemo(
@@ -277,6 +297,7 @@ export const UserProfilePage = () => {
           stats={stats}
           activeFilter={activeFilter}
           onFilterChange={handleFilterChange}
+          media={mode}
         />
       )}
 
@@ -285,20 +306,21 @@ export const UserProfilePage = () => {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="font-mono text-[10px] tracking-[0.18em] text-zinc-600 uppercase">
-              Watchlist
+              {copy.listEyebrow}
             </p>
             <h2 className="mt-1 text-2xl font-semibold text-rose-400">
-              Anime List
+              {copy.listTitle}
             </h2>
           </div>
 
           {/* Shown while access or the list is still loading, so it appears
               with the heading rather than a beat later; hidden for a private,
               failed or genuinely empty list. */}
-          {(accessPending ||
-            (canViewList && (listLoading || seriesCards.length > 0))) && (
-            <ListViewToggle view={view} onChange={handleViewChange} />
-          )}
+          {hasViewLevels &&
+            (accessPending ||
+              (canViewList && (listLoading || seriesCards.length > 0))) && (
+              <ListViewToggle view={view} onChange={handleViewChange} />
+            )}
         </div>
 
         {accessPending ? (
@@ -308,8 +330,8 @@ export const UserProfilePage = () => {
             <p className="text-lg text-zinc-400">This list is private</p>
             <p className="max-w-md text-sm text-zinc-500">
               {user
-                ? `Add ${profile.username} as a friend to see what they're watching.`
-                : `Sign in and add ${profile.username} as a friend to see what they're watching.`}
+                ? `Add ${profile.username} as a friend to see what they're ${copy.doing}.`
+                : `Sign in and add ${profile.username} as a friend to see what they're ${copy.doing}.`}
             </p>
           </div>
         ) : listLoading ? (
@@ -319,7 +341,7 @@ export const UserProfilePage = () => {
             Couldn't load this list. Refresh the page to try again.
           </div>
         ) : seriesCards.length === 0 ? (
-          <div className="text-zinc-400">No anime in list yet</div>
+          <div className="text-zinc-400">No {copy.noun} in list yet</div>
         ) : (
           <>
             <ListToolbar

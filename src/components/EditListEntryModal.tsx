@@ -17,10 +17,11 @@ import {
   removeListEntry,
   listInvalidationKeys,
 } from "../services/supabase/userLists";
-import { LIST_ENTRY_COPY } from "../constants/listEntry";
+import { listEntryCopy } from "../constants/listEntry";
 import { EntryEditModal } from "./EntryEditModal";
 import { SeasonsCompletedPrompt } from "./SeasonsCompletedPrompt";
 import type { ListEntry } from "../types/listEntry";
+import { listEntryMedia } from "../utils/listEntries";
 
 // #region Types
 interface EditListEntryModalProps {
@@ -39,10 +40,12 @@ export const EditListEntryModal = ({
 }: EditListEntryModalProps) => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const copy = LIST_ENTRY_COPY[entry.kind];
+  const media = listEntryMedia(entry);
+  const copy = listEntryCopy(entry.kind, media);
 
   return (
     <EntryEditModal
+      media={media}
       eyebrow={copy.modalEyebrow}
       title={title}
       subtitle={copy.modalSubtitle}

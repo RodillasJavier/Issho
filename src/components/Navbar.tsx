@@ -6,7 +6,8 @@
  * avoids flicker when the cursor overshoots a button), which is what lets
  * four destinations and the search box sit in a bar this narrow. While the
  * search is in use every label folds back to its icon to make room for it.
- * The account menu on the right owns profile, settings, and sign out.
+ * The account menu on the right owns profile, settings, and sign out; the
+ * notification bell sits beside it for signed-in visitors.
  *
  * Search is reachable from every page: ⌘K / Ctrl K, or "/" when not typing,
  * focuses the navbar box (or opens the full-screen sheet on phones).
@@ -30,6 +31,7 @@ import { useAuth } from "../hooks/useAuth";
 import { useNavigationKey } from "../hooks/useNavigationKey";
 import { getProfileById, profileQueryKey } from "../services/supabase/profiles";
 import { AccountMenu } from "./AccountMenu";
+import { NotificationBell } from "./NotificationBell";
 import { NavSearch } from "./NavSearch";
 import { MobileSearchSheet } from "./MobileSearchSheet";
 import { SEARCH_PAGE_INPUT_ID } from "../constants/search";
@@ -451,10 +453,13 @@ export const Navbar = ({ authPage = false }: NavbarProps = {}) => {
               />
             ) : user ? (
               profile ? (
-                <AccountMenu
-                  username={profile.username}
-                  avatarUrl={profile.avatar_url}
-                />
+                <>
+                  <NotificationBell username={profile.username} />
+                  <AccountMenu
+                    username={profile.username}
+                    avatarUrl={profile.avatar_url}
+                  />
+                </>
               ) : (
                 // Profile hasn't resolved yet (or the row is missing) — keep
                 // sign-out reachable rather than showing nothing while the

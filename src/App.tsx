@@ -30,6 +30,7 @@ import { FranchisePage } from "./pages/FranchisePage";
 import { UserProfilePage } from "./pages/UserProfilePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { FriendsPage } from "./pages/FriendsPage";
+import { NotificationsPage } from "./pages/NotificationsPage";
 
 export const router = createBrowserRouter(
   createRoutesFromElements(
@@ -64,6 +65,9 @@ export const router = createBrowserRouter(
           path="/profile/edit"
           element={<Navigate to="/settings" replace />}
         />
+
+        {/* Notifications */}
+        <Route path="/notifications" element={<NotificationsPage />} />
       </Route>
     </>
   )

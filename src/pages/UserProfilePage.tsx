@@ -19,15 +19,11 @@ import { useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { SearchX } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
+import { useProfileListCards } from "../hooks/useProfileListCards";
 import { useUrlPage } from "../hooks/useUrlPage";
 import { useUrlParam } from "../hooks/useUrlParam";
 import { useUrlSearchQuery } from "../hooks/useUrlSearchQuery";
 import { getProfileByUsername } from "../services/supabase/profiles";
-import {
-  fetchUserListEntries,
-  userListQueryKey,
-} from "../services/supabase/userLists";
-import { fetchFranchises } from "../services/supabase/franchises";
 import {
   getFriends,
   getFriendshipStatus,
@@ -39,12 +35,7 @@ import { ListViewToggle } from "../components/ListViewToggle";
 import { ProfileListItem } from "../components/ProfileListItem";
 import { Skeleton } from "../components/ui/Skeleton";
 import { Pagination } from "../components/ui/Pagination";
-import {
-  buildProfileListCards,
-  cardMatchesSearch,
-  cardsForView,
-  franchiseKeysNeedingMembers,
-} from "../utils/listEntries";
+import { cardMatchesSearch, cardsForView } from "../utils/listEntries";
 import {
   DEFAULT_LIST_VIEW,
   isListView,
@@ -123,33 +114,13 @@ export const UserProfilePage = () => {
   const accessPending = initializing || (!isOwnProfile && friendshipLoading);
 
   const {
-    data: listEntries,
-    isLoading: listLoading,
-    error: listError,
-  } = useQuery({
-    queryKey: userListQueryKey(profile?.id),
-    queryFn: () => fetchUserListEntries(profile!.id),
-    enabled: !!profile?.id,
-  });
-
-  // Series tracked with none of their seasons in the list carry no metadata of
-  // their own. The franchises view derives title/art/year span in SQL, so this
-  // is one small row per series rather than every member anime.
-  const orphanFranchiseKeys = useMemo(
-    () => franchiseKeysNeedingMembers(listEntries ?? []),
-    [listEntries]
-  );
-
-  const { data: orphanFranchises } = useQuery({
-    queryKey: ["franchises", orphanFranchiseKeys],
-    queryFn: () => fetchFranchises(orphanFranchiseKeys),
-    enabled: orphanFranchiseKeys.length > 0,
-  });
-
-  const seriesCards = useMemo(
-    () => buildProfileListCards(listEntries ?? [], orphanFranchises ?? []),
-    [listEntries, orphanFranchises]
-  );
+    listEntries,
+    listLoading,
+    listError,
+    orphanFranchiseKeys,
+    orphanFranchises,
+    seriesCards,
+  } = useProfileListCards(profile?.id);
 
   // The cards at the selected level. Everything below — stats, filter,
   // search, sort, pagination — runs over these, so the tiles always count

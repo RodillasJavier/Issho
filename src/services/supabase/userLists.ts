@@ -52,6 +52,13 @@ export const userListQueryKey = (userId: string | undefined) =>
   ["userList", userId] as const;
 
 /**
+ * For readers that open often and only glance at the list (search badges, the
+ * rating helper): every list write invalidates the key, so they needn't
+ * refetch it each time they mount.
+ */
+export const USER_LIST_STALE_TIME = 5 * 60 * 1000;
+
+/**
  * Query key for one user's entry in one list slot, holding the `ListEntry`
  * that `getListEntry` returns. Shared by every reader of a single slot (the
  * detail-page list button, the entry page's author's take) so that when two

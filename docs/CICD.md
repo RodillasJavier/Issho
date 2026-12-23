@@ -11,6 +11,8 @@ and `production`. Two jobs:
   since the suite applies `supabase/migrations/` itself.
 - **e2e** — Playwright against the full local Supabase stack (`supabase start`),
   so sign-in goes through real GoTrue. Uploads the HTML report on failure.
+  Its first step reserves the Supabase ports so no outgoing connection on the
+  runner can take one first.
 
 The three run in parallel; the fast checks aren't gated behind the slow ones.
 

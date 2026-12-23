@@ -12,17 +12,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { Lock, Search, Send } from "lucide-react";
 import supabase from "../supabase-client";
+import { useAnimeCatalog } from "../hooks/useAnimeCatalog";
 import { useAuth } from "../hooks/useAuth";
 import { useFranchiseMembers } from "../hooks/useFranchiseMembers";
 import { StatusOptionList } from "./StatusOptionList";
 import { RatingPicker } from "./RatingPicker";
 import { SeasonsCompletedPrompt } from "./SeasonsCompletedPrompt";
 import { REVIEW_MAX } from "../constants/listEntry";
-import {
-  animeCatalogQueryKey,
-  fetchAllAnime,
-  fetchAnime,
-} from "../services/supabase/anime";
+import { fetchAnime } from "../services/supabase/anime";
 import {
   getUserAnimeEntry,
   fetchAllUserAnimeEntries,
@@ -242,10 +239,7 @@ export const CreateEntry = () => {
     }
   }
 
-  const { data: allAnime } = useQuery<Anime[], Error>({
-    queryKey: animeCatalogQueryKey,
-    queryFn: fetchAllAnime,
-  });
+  const { data: allAnime } = useAnimeCatalog();
 
   const { data: userList } = useQuery({
     queryKey: ["userAnimeList", user?.id, "all"],

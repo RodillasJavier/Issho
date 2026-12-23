@@ -18,9 +18,9 @@ import {
   addListEntry,
   listInvalidationKeys,
 } from "../services/supabase/userLists";
-import { LIST_ENTRY_COPY } from "../constants/listEntry";
+import { listEntryCopy } from "../constants/listEntry";
 import { yearRangeLabel } from "../utils/franchise";
-import { splitGenres } from "../utils/anime";
+import { animeDetailPath, splitGenres } from "../utils/anime";
 import { toAnimeListEntry } from "../types/listEntry";
 import type { FranchiseListEntry } from "../types/listEntry";
 import type { ProfileListCardModel } from "../utils/listEntries";
@@ -42,7 +42,10 @@ export const ProfileListItem = ({
   const [editing, setEditing] = useState<FranchiseListEntry | null>(null);
   const [showEditModal, setShowEditModal] = useState(false);
 
-  const copy = LIST_ENTRY_COPY[card.isFranchise ? "franchise" : "anime"];
+  const copy = listEntryCopy(
+    card.isFranchise ? "franchise" : "anime",
+    card.media
+  );
   const yearRange = yearRangeLabel(card.years);
 
   // Editing a derived-status series has to materialize the row first.
@@ -92,7 +95,7 @@ export const ProfileListItem = ({
         href={
           card.isFranchise
             ? `/series/${card.franchiseKey}`
-            : `/anime/${card.animeId}`
+            : animeDetailPath({ id: card.animeId!, media_type: card.media })
         }
         coverUrl={card.coverUrl}
         title={card.title}
@@ -110,7 +113,7 @@ export const ProfileListItem = ({
             {[
               yearRange,
               card.isFranchise ? "Series" : null,
-              card.episodeCount ? `${card.episodeCount} eps` : null,
+              card.lengthLabel,
               splitGenres(card.genres).slice(0, 2).join(", ") || null,
             ]
               .filter(Boolean)
@@ -118,7 +121,8 @@ export const ProfileListItem = ({
           </p>
         }
         status={card.status}
-        rating={card.rating}
+        media={card.media}
+        score={card.score}
         hintLine={
           card.seriesTitle ? (
             // A season split out of its series card: in the "all" view the

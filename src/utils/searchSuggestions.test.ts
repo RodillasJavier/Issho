@@ -75,6 +75,22 @@ describe("localSuggestion", () => {
     expect(suggestion.meta).toBe("Movie · 2016 · 1 ep");
     expect(suggestion.status).toBeNull();
   });
+
+  it("opens a manga's own page, with year, print format and length", () => {
+    const manga = makeAnime({
+      name: "Solo Leveling",
+      media_type: "manga",
+      format: "MANGA",
+      country_of_origin: "KR",
+      year: 2018,
+      chapter_count: 200,
+    });
+    const [group] = groupAnimeByFranchise([manga]);
+    const suggestion = localSuggestion(group, "watching");
+
+    expect(suggestion.href).toBe(`/manga/${manga.id}`);
+    expect(suggestion.meta).toBe("2018 · Manhwa · 200 chapters");
+  });
 });
 
 describe("remoteSuggestion", () => {
@@ -103,6 +119,20 @@ describe("remoteSuggestion", () => {
     expect(suggestion.title).toBe("Sakugan");
     expect(suggestion.meta).toBe("TV · 2021");
   });
+
+  it("describes a manga hit by volumes when chapters aren't known", () => {
+    const suggestion = remoteSuggestion(
+      makeMedia({
+        id: 9,
+        type: "MANGA",
+        format: "MANGA",
+        title: { english: "Blue Period", romaji: "Blue Period", native: null },
+        startDate: { year: 2017 },
+        volumes: 15,
+      })
+    );
+    expect(suggestion.meta).toBe("2017 · Manga · 15 volumes");
+  });
 });
 
 describe("buzzSuggestions", () => {
@@ -125,7 +155,7 @@ describe("buzzSuggestions", () => {
     anime_id: anime.id,
     entry_type: "status_update",
     user_id: userId,
-    rating_value: null,
+    score_value: null,
     status_value: "watching",
     franchise_key: null,
     anime,

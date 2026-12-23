@@ -20,6 +20,7 @@ import {
   cardsForView,
   deriveSeriesStatus,
   franchiseKeysNeedingMembers,
+  listEntriesForMedia,
 } from "./listEntries";
 
 const ALL_STATUSES: AnimeStatus[] = [
@@ -142,7 +143,7 @@ describe("buildProfileListCards — field derivation", () => {
   const twoSeasons = () => [
     makeAnimeListEntry({
       status: "completed",
-      rating: 9,
+      score: 90,
       review: "season one notes",
       updated_at: "2026-01-01T00:00:00.000Z",
       anime: makeAnime({
@@ -158,7 +159,7 @@ describe("buildProfileListCards — field derivation", () => {
     }),
     makeAnimeListEntry({
       status: "watching",
-      rating: 7,
+      score: 70,
       updated_at: "2026-03-01T00:00:00.000Z",
       anime: makeAnime({
         franchise_key: 10,
@@ -177,7 +178,7 @@ describe("buildProfileListCards — field derivation", () => {
     const [card] = buildProfileListCards(twoSeasons());
 
     expect(card.status).toBe("watching");
-    expect(card.rating).toBeNull();
+    expect(card.score).toBeNull();
     expect(card.review).toBeNull();
   });
 
@@ -187,14 +188,14 @@ describe("buildProfileListCards — field derivation", () => {
       makeFranchiseListEntry({
         franchise_key: 10,
         status: "dropped",
-        rating: 4,
+        score: 40,
         review: "series notes",
         updated_at: "2026-06-01T00:00:00.000Z",
       }),
     ]);
 
     expect(card.status).toBe("dropped");
-    expect(card.rating).toBe(4);
+    expect(card.score).toBe(40);
     expect(card.review).toBe("series notes");
     expect(card.updatedAt).toBe("2026-06-01T00:00:00.000Z");
   });
@@ -212,7 +213,7 @@ describe("buildProfileListCards — field derivation", () => {
   it("suppresses per-show fields on a series card", () => {
     const [card] = buildProfileListCards(twoSeasons());
 
-    expect(card.episodeCount).toBeNull();
+    expect(card.lengthLabel).toBeNull();
     expect(card.genres).toBeNull();
     expect(card.animeId).toBeNull();
   });
@@ -221,7 +222,7 @@ describe("buildProfileListCards — field derivation", () => {
     const [card] = buildProfileListCards([
       makeAnimeListEntry({
         status: "watching",
-        rating: 8,
+        score: 80,
         review: "notes",
         anime: makeAnime({
           name: "Solo Movie",
@@ -233,9 +234,10 @@ describe("buildProfileListCards — field derivation", () => {
       }),
     ]);
 
-    expect(card.episodeCount).toBe(1);
+    expect(card.lengthLabel).toBe("1 ep");
+    expect(card.media).toBe("anime");
     expect(card.genres).toBe("Drama");
-    expect(card.rating).toBe(8);
+    expect(card.score).toBe(80);
     expect(card.review).toBe("notes");
     expect(card.coverUrl).toBe("solo.jpg");
     expect(card.years).toEqual([2020]);
@@ -487,5 +489,63 @@ describe("cardMatchesSearch", () => {
   it("matches everything on an empty search and nothing on a miss", () => {
     expect(matching("all", "")).toHaveLength(3);
     expect(matching("all", "naruto")).toEqual([]);
+  });
+});
+
+describe("listEntriesForMedia", () => {
+  const animeSeason = makeAnimeListEntry({
+    anime: makeAnime({ name: "Frieren", franchise_key: 10 }),
+  });
+  const mangaTitle = makeAnimeListEntry({
+    anime: makeAnime({
+      name: "Vagabond",
+      media_type: "manga",
+      chapter_count: 327,
+    }),
+  });
+  const oneShot = makeAnimeListEntry({
+    anime: makeAnime({
+      name: "Look Back",
+      media_type: "manga",
+      format: "ONE_SHOT",
+      chapter_count: 1,
+    }),
+  });
+  const seriesRow = makeFranchiseListEntry({ franchise_key: 10 });
+  // The join can come back empty; the column's own default is anime.
+  const unjoined = makeAnimeListEntry({ anime: undefined });
+  const all = [animeSeason, mangaTitle, oneShot, seriesRow, unjoined];
+
+  it("keeps anime titles, unjoined rows and series rows on the anime site", () => {
+    expect(listEntriesForMedia(all, "anime")).toEqual([
+      animeSeason,
+      seriesRow,
+      unjoined,
+    ]);
+  });
+
+  it("keeps only manga titles on the manga site — never a series row", () => {
+    expect(listEntriesForMedia(all, "manga")).toEqual([mangaTitle, oneShot]);
+  });
+
+  it("builds flat manga cards that say their length in chapters", () => {
+    const cards = buildProfileListCards(listEntriesForMedia(all, "manga"));
+
+    expect(cards.map((card) => card.isFranchise)).toEqual([false, false]);
+    expect(cards.map((card) => card.media)).toEqual(["manga", "manga"]);
+    expect(cards.map((card) => card.lengthLabel)).toEqual([
+      "327 ch",
+      "One-shot",
+    ]);
+  });
+
+  it("leaves nothing for the franchises view to fetch on the manga site", () => {
+    const orphanSeries = makeFranchiseListEntry({ franchise_key: 99 });
+
+    expect(
+      franchiseKeysNeedingMembers(
+        listEntriesForMedia([mangaTitle, orphanSeries], "manga")
+      )
+    ).toEqual([]);
   });
 });

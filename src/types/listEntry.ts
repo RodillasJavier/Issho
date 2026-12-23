@@ -25,7 +25,7 @@ interface ListEntryCommon {
   id: string;
   user_id: string;
   status: AnimeStatus;
-  rating: number | null;
+  score: number | null;
   review: string | null;
   created_at: string;
   updated_at: string;
@@ -46,7 +46,7 @@ export type ListEntry = AnimeListEntry | FranchiseListEntry;
 
 /** What a list edit can change — identical for both kinds, which is the point. */
 export type ListEntryUpdate = Partial<
-  Pick<ListEntryCommon, "status" | "rating" | "review">
+  Pick<ListEntryCommon, "status" | "score" | "review">
 >;
 
 /** Addresses a list slot that may not have a row yet (the list buttons). */

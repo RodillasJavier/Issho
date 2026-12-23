@@ -8,22 +8,25 @@
  * option previews "Remove from list" in place of its label.
  */
 import { Check, X } from "lucide-react";
-import { STATUS_LABELS } from "../constants/animeStatus";
-import type { AnimeStatus } from "../types/database.types";
+import { ANIME_STATUSES, statusLabel } from "../constants/animeStatus";
+import type { AnimeStatus, MediaType } from "../types/database.types";
 
 interface StatusPickerDropdownProps {
   currentStatus: AnimeStatus | null | undefined;
   onSelect: (status: AnimeStatus) => void;
   isMutating: boolean;
+  /** Picks the wording: "Watching" on an anime, "Reading" on a manga. */
+  media: MediaType;
 }
 
 export const StatusPickerDropdown = ({
   currentStatus,
   onSelect,
   isMutating,
+  media,
 }: StatusPickerDropdownProps) => (
   <div className="py-1">
-    {(Object.keys(STATUS_LABELS) as AnimeStatus[]).map((status) => {
+    {ANIME_STATUSES.map((status) => {
       const isActive = currentStatus === status;
       return (
         <button
@@ -40,7 +43,7 @@ export const StatusPickerDropdown = ({
           {isActive ? (
             <>
               <span className="group-hover:hidden">
-                {STATUS_LABELS[status]}
+                {statusLabel(status, media)}
               </span>
               <span className="hidden text-red-300 group-hover:inline">
                 Remove from list
@@ -49,7 +52,7 @@ export const StatusPickerDropdown = ({
               <X className="hidden size-4 text-red-400 group-hover:block" />
             </>
           ) : (
-            STATUS_LABELS[status]
+            statusLabel(status, media)
           )}
         </button>
       );

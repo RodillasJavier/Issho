@@ -7,12 +7,19 @@
  * entry gets — its text as a quote, or the status sentence on a band.
  * None of this throws when it regresses; it just reads wrong.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import { renderWithProviders, testUser } from "../test/renderWithProviders";
 import { makeAnime } from "../test/factories";
 import { EntryPosterCard } from "./EntryPosterCard";
 import type { Entry, Profile, PublicEntry } from "../types/database.types";
+
+vi.mock("../supabase-client", () => ({ default: {} }));
+// The card reads the viewer's rating scale off their profile.
+vi.mock("../services/supabase/profiles", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../services/supabase/profiles")>()),
+  getProfileById: () => Promise.resolve({ rating_scale: "point_10" }),
+}));
 
 const VIEWER_ID = "user-1";
 
@@ -23,7 +30,7 @@ const makeEntry = (overrides: Partial<Entry> = {}): Entry => ({
   anime_id: "anime-1",
   entry_type: "status_update",
   user_id: "friend-1",
-  rating_value: null,
+  score_value: null,
   status_value: "watching",
   franchise_key: null,
   anime: makeAnime({ name: "Fool Night" }),
@@ -76,7 +83,7 @@ describe("EntryPosterCard", () => {
         entry_type: "review",
         status_value: null,
         content: "Holds up on a rewatch.",
-        rating_value: 8,
+        score_value: 80,
       })
     );
 
@@ -89,7 +96,7 @@ describe("EntryPosterCard", () => {
 
   it("falls back to the entry type's verb when there is no status", () => {
     renderCard(
-      makeEntry({ entry_type: "rating", status_value: null, rating_value: 7 })
+      makeEntry({ entry_type: "rating", status_value: null, score_value: 70 })
     );
 
     expect(screen.getByText("mika rated it")).toBeInTheDocument();

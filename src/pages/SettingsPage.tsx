@@ -1,7 +1,7 @@
 /**
  * src/pages/SettingsPage.tsx
  *
- * Account settings — profile, email, and password — in one place.
+ * Account settings — profile, email, password, and preferences — in one place.
  */
 import { Navigate, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -17,6 +17,7 @@ import { SettingsNav } from "../components/settings/SettingsNav";
 import { ProfileSection } from "../components/settings/ProfileSection";
 import { AccountSection } from "../components/settings/AccountSection";
 import { SecuritySection } from "../components/settings/SecuritySection";
+import { PreferencesSection } from "../components/settings/PreferencesSection";
 import { Banner } from "../components/ui/Banner";
 import { cn, page, surface, text } from "../styles/tokens";
 
@@ -74,8 +75,10 @@ export const SettingsPage = () => {
     content = <ProfileSection profile={profile} userId={user.id} />;
   } else if (active === "account") {
     content = <AccountSection user={user} profile={profile} />;
-  } else {
+  } else if (active === "security") {
     content = <SecuritySection user={user} />;
+  } else {
+    content = <PreferencesSection profile={profile} userId={user.id} />;
   }
 
   // SETTINGS_SECTIONS has an entry for every SettingsSectionId, so this can
@@ -86,7 +89,7 @@ export const SettingsPage = () => {
 
   return (
     <div className={page.shell}>
-      <div className="grid gap-5 sm:gap-8 lg:grid-cols-[220px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-5 sm:gap-8 lg:grid-cols-[220px_minmax(0,1fr)]">
         <SettingsNav
           sections={SETTINGS_SECTIONS}
           active={active}

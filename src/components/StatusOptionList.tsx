@@ -6,7 +6,9 @@
  * identical rather than merely similar.
  */
 import { STATUS_OPTIONS } from "../constants/animeStatus";
-import type { AnimeStatus } from "../types/database.types";
+import { MEDIA_COPY } from "../constants/mediaCopy";
+import type { AnimeStatus, MediaType } from "../types/database.types";
+import { RadioRow } from "./ui/RadioRow";
 
 // #region Types
 interface StatusOptionListProps {
@@ -18,6 +20,8 @@ interface StatusOptionListProps {
    */
   clearable?: boolean;
   disabled?: boolean;
+  /** Picks the wording: "Watching" on an anime, "Reading" on a manga. */
+  media: MediaType;
 }
 // #endregion Types
 
@@ -27,38 +31,25 @@ export const StatusOptionList = ({
   onChange,
   clearable = false,
   disabled = false,
+  media,
 }: StatusOptionListProps) => (
-  <div role="radiogroup" aria-label="Watch status" className="space-y-2">
-    {STATUS_OPTIONS.map((option) => {
+  <div
+    role="radiogroup"
+    aria-label={MEDIA_COPY[media].statusGroupLabel}
+    className="space-y-2"
+  >
+    {STATUS_OPTIONS[media].map((option) => {
       const active = value === option.value;
-      const Icon = option.icon;
       return (
-        <button
+        <RadioRow
           key={option.value}
-          type="button"
-          role="radio"
-          aria-checked={active}
+          checked={active}
+          onSelect={() => onChange(active && clearable ? null : option.value)}
+          icon={option.icon}
+          label={option.label}
+          description={option.subtitle}
           disabled={disabled}
-          onClick={() => onChange(active && clearable ? null : option.value)}
-          className={`flex w-full cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 disabled:cursor-not-allowed disabled:opacity-50 ${
-            active
-              ? "border-rose-400/60 bg-rose-400/10"
-              : "border-zinc-800 bg-[#101014] hover:border-zinc-700"
-          }`}
-        >
-          <Icon
-            aria-hidden
-            className={`size-5 shrink-0 ${active ? "text-rose-300" : "text-zinc-500"}`}
-          />
-          <span className="min-w-0">
-            <span className="block text-sm font-semibold text-zinc-100">
-              {option.label}
-            </span>
-            <span className="block text-xs text-zinc-500">
-              {option.subtitle}
-            </span>
-          </span>
-        </button>
+        />
       );
     })}
   </div>

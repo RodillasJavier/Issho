@@ -5,6 +5,7 @@
  * mobile sheet): titles, meta lines, match highlighting, and the "Buzzing in
  * your circle" ranking. Kept free of React so they're unit-testable.
  */
+import { joinMeta, titleMeta } from "./anime";
 import { formatRelativeTime } from "./formatRelativeTime";
 import {
   groupHref,
@@ -12,8 +13,11 @@ import {
   yearRangeLabel,
   type FranchiseGroup,
 } from "./franchise";
-import { anilistDisplayTitle } from "../api/animeMapping";
-import { formatLabel } from "../constants/animeFormat";
+import {
+  anilistDisplayTitle,
+  mapAniListToAnime,
+  mediaTypeOf,
+} from "../api/animeMapping";
 import type { AniListMedia } from "../services/anilistApi";
 import type { Anime, AnimeStatus, Entry } from "../types/database.types";
 
@@ -59,12 +63,6 @@ export type SearchSuggestion =
   | SeeAllSuggestion;
 // #endregion Types
 
-const episodesLabel = (episodes: number | null | undefined): string | null =>
-  episodes ? `${episodes} ${episodes === 1 ? "ep" : "eps"}` : null;
-
-const joinMeta = (parts: (string | number | null | undefined)[]): string =>
-  parts.filter((part) => part != null && part !== "").join(" · ");
-
 /** DOM id of a row, for the search input's aria-activedescendant. */
 export const suggestionDomId = (
   listboxId: string,
@@ -96,33 +94,29 @@ export const localSuggestion = (
           `${group.members.length} entries`,
           yearRangeLabel(years),
         ])
-      : joinMeta([
-          formatLabel(lead.format),
-          lead.year,
-          episodesLabel(lead.episode_count),
-        ]),
+      : titleMeta(lead),
     coverUrl: lead.cover_image_url,
     status,
   };
 };
 
+/** Row id of an AniList title, for matching one that's being opened. */
+export const remoteSuggestionId = (anilistId: number): string =>
+  `remote-${anilistId}`;
+
 export const remoteSuggestion = (media: AniListMedia): RemoteSuggestion => {
-  const title = anilistDisplayTitle(media) ?? "Unknown anime";
+  const mediaType = mediaTypeOf(media);
+  const title = anilistDisplayTitle(media) ?? `Unknown ${mediaType}`;
   const altTitle =
     media.title.romaji && media.title.romaji !== title
       ? media.title.romaji
       : null;
   return {
     kind: "remote",
-    id: `remote-${media.id}`,
+    id: remoteSuggestionId(media.id),
     media,
     title,
-    meta: joinMeta([
-      formatLabel(media.format),
-      media.seasonYear ?? media.startDate.year,
-      episodesLabel(media.episodes),
-      altTitle,
-    ]),
+    meta: joinMeta([titleMeta(mapAniListToAnime(media)), altTitle]),
     coverUrl: media.coverImage.large,
   };
 };

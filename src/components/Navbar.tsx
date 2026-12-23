@@ -4,9 +4,11 @@
  * Floating pill navigation. The centre cluster keeps its items icon-only until
  * one is active or the navbar as a whole is hovered (the wider hover region
  * avoids flicker when the cursor overshoots a button), which is what lets
- * four destinations and the search box sit in a bar this narrow. While the
+ * five destinations and the search box sit in a bar this narrow. While the
  * search is in use every label folds back to its icon to make room for it.
- * The account menu on the right owns profile, settings, and sign out.
+ * The account menu on the right owns profile, settings, and sign out; the
+ * notification bell sits beside it for signed-in visitors. The wordmark on
+ * the left switches between the anime and manga sites.
  *
  * Search is reachable from every page: ⌘K / Ctrl K, or "/" when not typing,
  * focuses the navbar box (or opens the full-screen sheet on phones).
@@ -17,6 +19,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   BookmarkIcon,
+  CalendarDaysIcon,
   LogOutIcon,
   MenuIcon,
   PenLineIcon,
@@ -27,9 +30,13 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
+import { useMediaMode } from "../hooks/useMediaMode";
+import { MEDIA_COPY } from "../constants/mediaCopy";
 import { useNavigationKey } from "../hooks/useNavigationKey";
 import { getProfileById, profileQueryKey } from "../services/supabase/profiles";
 import { AccountMenu } from "./AccountMenu";
+import { NotificationBell } from "./NotificationBell";
+import { SiteSwitcher } from "./SiteSwitcher";
 import { NavSearch } from "./NavSearch";
 import { MobileSearchSheet } from "./MobileSearchSheet";
 import { SEARCH_PAGE_INPUT_ID } from "../constants/search";
@@ -61,7 +68,9 @@ const navItemResting =
 /** Desktop pill content — icon plus a label that unfurls on hover/focus of
  * the group, or stays unfurled while `active`. While focus is in the search
  * (the `data-nav-search` slot) every label, even the active one, folds back
- * to its icon to make room — `!` so it beats the hover/active states. */
+ * to its icon to make room — `!` so it beats the hover/active states. Hover
+ * leaves them folded below `lg`, and below `xl` on /search, where the search
+ * box stays open: there isn't room for five labels (each has a tooltip). */
 const DesktopNavLabel = ({
   icon: Icon,
   label,
@@ -78,8 +87,9 @@ const DesktopNavLabel = ({
         "overflow-hidden whitespace-nowrap transition-all duration-300 ease-out",
         active
           ? "ml-1.5 max-w-22.5 opacity-100"
-          : "max-w-0 opacity-0 group-hover/nav:ml-1.5 group-hover/nav:max-w-22.5 group-hover/nav:opacity-100 group-focus-within/navitem:ml-1.5 group-focus-within/navitem:max-w-22.5 group-focus-within/navitem:opacity-100",
-        "group-has-[[data-nav-search]:focus-within]/nav:ml-0! group-has-[[data-nav-search]:focus-within]/nav:max-w-0! group-has-[[data-nav-search]:focus-within]/nav:opacity-0!"
+          : "max-w-0 opacity-0 lg:group-hover/nav:ml-1.5 lg:group-hover/nav:max-w-22.5 lg:group-hover/nav:opacity-100 group-focus-within/navitem:ml-1.5 group-focus-within/navitem:max-w-22.5 group-focus-within/navitem:opacity-100",
+        "group-has-[[data-nav-search]:focus-within]/nav:ml-0! group-has-[[data-nav-search]:focus-within]/nav:max-w-0! group-has-[[data-nav-search]:focus-within]/nav:opacity-0!",
+        "max-xl:group-has-[[data-nav-search=page]]/nav:ml-0! max-xl:group-has-[[data-nav-search=page]]/nav:max-w-0! max-xl:group-has-[[data-nav-search=page]]/nav:opacity-0!"
       )}
     >
       {label}
@@ -250,6 +260,8 @@ export const Navbar = ({ authPage = false }: NavbarProps = {}) => {
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const desktopSearchRef = useRef<HTMLInputElement>(null);
   const onSearchPage = useLocation().pathname === "/search";
+  const { mode } = useMediaMode();
+  const { noun } = MEDIA_COPY[mode];
 
   // Going somewhere (a result, See all, Back) closes the mobile search sheet;
   // the page rewriting its own query string doesn't (see useNavigationKey).
@@ -293,6 +305,16 @@ export const Navbar = ({ authPage = false }: NavbarProps = {}) => {
       state: { kind: "ready", to: "/entry/create" },
       icon: PenLineIcon,
     },
+    // Only anime airs on a schedule, so the manga site has no calendar.
+    ...(mode === "anime"
+      ? [
+          {
+            label: "Calendar",
+            state: { kind: "ready", to: "/calendar" },
+            icon: CalendarDaysIcon,
+          } satisfies NavItem,
+        ]
+      : []),
     {
       label: "Friends",
       state: friendsAndListState("/friends"),
@@ -360,23 +382,9 @@ export const Navbar = ({ authPage = false }: NavbarProps = {}) => {
             radius.pill
           )}
         >
-          {/* Left side of the navbar — the wordmark, always shown at full
-              brightness (the Feed pill item is what tracks "/"'s active
-              state now). */}
-          <Link
-            to="/"
-            aria-label="Issho home"
-            className={cn(
-              "min-w-0 justify-self-start truncate rounded pl-2 font-mono text-base font-semibold",
-              "text-content transition sm:pl-2.5 sm:text-lg",
-              focusRing
-            )}
-          >
-            Issho
-            <span className="text-accent-line">
-              {profile?.username ? `.${profile.username}` : ""}
-            </span>
-          </Link>
+          {/* Left side of the navbar — the wordmark, which is also the
+              anime/manga site switch. The Feed pill item is the way home. */}
+          <SiteSwitcher />
 
           {/* Middle Column — labels unfurl on hover of the group, or when active */}
           <ul
@@ -388,7 +396,7 @@ export const Navbar = ({ authPage = false }: NavbarProps = {}) => {
               <Fragment key={item.label}>
                 {/* Search takes the middle slot, where "Anime" used to be. */}
                 {index === SEARCH_SLOT && (
-                  <li data-nav-search>
+                  <li data-nav-search={onSearchPage ? "page" : ""}>
                     <NavSearch inputRef={desktopSearchRef} />
                   </li>
                 )}
@@ -407,7 +415,7 @@ export const Navbar = ({ authPage = false }: NavbarProps = {}) => {
                   setMobileOpen(false);
                   setMobileSearchOpen(true);
                 }}
-                aria-label="Search anime"
+                aria-label={`Search ${noun}`}
                 className={cn(
                   "flex h-9 w-9 cursor-pointer items-center justify-center md:hidden",
                   control.variant.secondaryTranslucent,
@@ -451,10 +459,13 @@ export const Navbar = ({ authPage = false }: NavbarProps = {}) => {
               />
             ) : user ? (
               profile ? (
-                <AccountMenu
-                  username={profile.username}
-                  avatarUrl={profile.avatar_url}
-                />
+                <>
+                  <NotificationBell username={profile.username} />
+                  <AccountMenu
+                    username={profile.username}
+                    avatarUrl={profile.avatar_url}
+                  />
+                </>
               ) : (
                 // Profile hasn't resolved yet (or the row is missing) — keep
                 // sign-out reachable rather than showing nothing while the
@@ -475,11 +486,14 @@ export const Navbar = ({ authPage = false }: NavbarProps = {}) => {
               )
             ) : (
               <div className="flex items-center gap-1 sm:gap-1.5">
+                {/* Phones have room for the wordmark or for both links, not
+                    all three, and neither does the md bar once the nav pill
+                    joins them. Sign Up's page links on to sign in. */}
                 <Link
                   to="/signin"
                   className={cn(
-                    "px-2.5 py-2 text-sm whitespace-nowrap text-content-muted",
-                    "transition hover:text-content sm:px-3",
+                    "hidden px-3 py-2 text-sm whitespace-nowrap text-content-muted",
+                    "transition hover:text-content sm:max-md:block lg:block",
                     radius.pill,
                     focusRing
                   )}
@@ -537,7 +551,8 @@ export const Navbar = ({ authPage = false }: NavbarProps = {}) => {
   );
 };
 
-/** The search sits just before this item (Friends) in the desktop pill. */
+/** The search sits just before the third item (Calendar, or Friends on the
+ * manga site) in the desktop pill. */
 const SEARCH_SLOT = 2;
 
 const isTypingTarget = (target: EventTarget | null): boolean =>

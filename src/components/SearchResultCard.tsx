@@ -1,7 +1,7 @@
 /**
  * src/components/SearchResultCard.tsx
  *
- * A single result in the unified /anime search grid. Represents one title,
+ * A single result in the unified /search grid. Represents one title,
  * backed by a local anime row, an AniList search hit, or both. Adding it to
  * your list transparently imports it from AniList first when it isn't local
  * yet — the "add to database" step is never shown. Reuses useListStatusEntry
@@ -13,20 +13,15 @@ import { useAuth } from "../hooks/useAuth";
 import { useListStatusEntry } from "../hooks/useListStatusEntry";
 import { StatusPickerDropdown } from "./StatusPickerDropdown";
 import { getAnimeByAnilistId } from "../api/animeImport";
-import { addAniListAnimeToList } from "../api/watchlist";
-import { anilistDisplayTitle } from "../api/animeMapping";
-import { animeCatalogQueryKey } from "../services/supabase/anime";
-import {
-  getListEntry,
-  addListEntry,
-  updateListEntry,
-  removeListEntry,
-  listInvalidationKeys,
-} from "../services/supabase/userLists";
-import { STATUS_LABELS, STATUS_COLORS } from "../constants/animeStatus";
+import { titleStatusWrites } from "../api/watchlist";
+import { anilistDisplayTitle, mapAniListToAnime } from "../api/animeMapping";
+import { printFormatLabel } from "../constants/animeFormat";
+import { lengthLabel } from "../constants/mediaCopy";
+import { getListEntry } from "../services/supabase/userLists";
+import { statusLabel, STATUS_COLORS } from "../constants/animeStatus";
 import { LIST_STATUS_BUTTON_BASE_CLASSNAME } from "../constants/listEntry";
-import { splitGenres } from "../utils/anime";
-import type { AnimeStatus, Anime } from "../types/database.types";
+import { animeDetailPath, splitGenres } from "../utils/anime";
+import type { AnimeStatus, Anime, MediaType } from "../types/database.types";
 import type { AniListMedia } from "../services/anilistApi";
 
 // #region Types
@@ -44,11 +39,16 @@ export const SearchResultCard = ({
   const { user } = useAuth();
 
   const anilistId = anilistMedia?.id ?? localAnime?.anilist_id ?? null;
+  // One row shape for both kinds of card: a stored title, or an AniList hit
+  // mapped the way importing it would.
+  const row =
+    localAnime ?? (anilistMedia ? mapAniListToAnime(anilistMedia) : null);
+  const media: MediaType = row?.media_type ?? "anime";
 
   const title =
     localAnime?.name ??
     (anilistMedia && anilistDisplayTitle(anilistMedia)) ??
-    "Unknown Anime";
+    `Unknown ${media}`;
   const romaji = anilistMedia?.title.romaji ?? null;
   const showRomaji =
     !localAnime && romaji != null && romaji !== anilistMedia?.title.english;
@@ -64,8 +64,17 @@ export const SearchResultCard = ({
       ? splitGenres(localAnime.genres)
       : (anilistMedia?.genres ?? [])
   ).slice(0, 2);
-  const localHref = localAnime ? `/anime/${localAnime.id}` : null;
+  const localHref = localAnime ? animeDetailPath(localAnime) : null;
+  // Manga cards say what kind of print it is and how long; anime cards keep
+  // the year-and-genres line they always had.
+  const mangaMeta =
+    media === "manga" && row ? [printFormatLabel(row), lengthLabel(row)] : [];
 
+  const writes = titleStatusWrites({
+    anime: localAnime,
+    anilistId,
+    userId: user?.id,
+  });
   const {
     entry: listEntry,
     isLoading,
@@ -82,23 +91,10 @@ export const SearchResultCard = ({
       if (!local) return null;
       return getListEntry({ kind: "anime", anime_id: local.id }, user!.id);
     },
-    addEntry: (status: AnimeStatus) =>
-      localAnime
-        ? addListEntry(
-            { kind: "anime", anime_id: localAnime.id },
-            user!.id,
-            status,
-            { announce: true }
-          )
-        : addAniListAnimeToList(anilistId!, user!.id, status),
-    updateEntry: (entry, status) =>
-      updateListEntry(entry, { status }, { announce: true }),
-    removeEntry: (entry) => removeListEntry(entry),
+    ...writes,
     invalidateKeys: [
       ["searchListEntry", anilistId ?? localAnime?.id, user?.id],
-      ...listInvalidationKeys(user?.id),
-      animeCatalogQueryKey,
-      ["entries"],
+      ...writes.invalidateKeys,
     ],
     enabled: !!user,
   });
@@ -140,7 +136,9 @@ export const SearchResultCard = ({
         )}
 
         <p className="mt-2 text-xs text-zinc-500">
-          {[year, genres.join(", ") || null].filter(Boolean).join(" · ")}
+          {[year, ...mangaMeta, genres.join(", ") || null]
+            .filter(Boolean)
+            .join(" · ")}
         </p>
 
         <div className="mt-4 flex-1" />
@@ -153,6 +151,7 @@ export const SearchResultCard = ({
           setShowStatusPicker={setShowStatusPicker}
           handleStatusSelect={handleStatusSelect}
           isMutating={isMutating}
+          media={media}
         />
       </div>
     </article>
@@ -196,7 +195,9 @@ const ListControl = ({
   setShowStatusPicker,
   handleStatusSelect,
   isMutating,
+  media,
 }: {
+  media: MediaType;
   hasUser: boolean;
   isLoading: boolean;
   listEntry: { status: AnimeStatus } | null | undefined;
@@ -235,7 +236,7 @@ const ListControl = ({
           onClick={() => setShowStatusPicker(!showStatusPicker)}
           className={`${buttonBase} cursor-pointer ${STATUS_COLORS[listEntry.status]}`}
         >
-          {STATUS_LABELS[listEntry.status]}
+          {statusLabel(listEntry.status, media)}
           <ChevronDown className="size-4" />
         </button>
       ) : (
@@ -255,6 +256,7 @@ const ListControl = ({
               currentStatus={listEntry?.status}
               onSelect={handleStatusSelect}
               isMutating={isMutating}
+              media={media}
             />
           </div>
 

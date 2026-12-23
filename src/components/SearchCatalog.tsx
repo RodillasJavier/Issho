@@ -17,6 +17,8 @@ import { useDeferredValue, useMemo } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Filter } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
+import { useMediaMode } from "../hooks/useMediaMode";
+import { MEDIA_COPY, plural } from "../constants/mediaCopy";
 import { FranchiseCard } from "./FranchiseCard";
 import { SearchResultCard } from "./SearchResultCard";
 import { SearchPill } from "./SearchPill";
@@ -24,6 +26,7 @@ import { BackButton } from "./BackButton";
 import { Skeleton } from "./ui/Skeleton";
 import { Pagination } from "./ui/Pagination";
 import { Banner } from "./ui/Banner";
+import { EmptyState } from "./ui/EmptyState";
 import { TabList } from "./TabList";
 import { groupAnimeByFranchise } from "../utils/franchise";
 import {
@@ -77,6 +80,8 @@ const gridClassName =
 // #region Component Logic
 export const SearchCatalog = () => {
   const { user, initializing } = useAuth();
+  const { mode } = useMediaMode();
+  const copy = MEDIA_COPY[mode];
   const [searchParams] = useSearchParams();
   const urlQuery = searchParams.get("q") ?? "";
   // The box writing `?q=` lives elsewhere (navbar, or the phone box below);
@@ -201,8 +206,8 @@ export const SearchCatalog = () => {
   const title = isSearching
     ? `Results for “${trimmedQuery}”`
     : activeGenre !== ALL_GENRES
-      ? `${activeGenre} anime`
-      : "Browse anime";
+      ? `${activeGenre} ${copy.noun}`
+      : `Browse ${copy.noun}`;
   // #endregion Component Logic
 
   // #region Render
@@ -210,7 +215,7 @@ export const SearchCatalog = () => {
     console.error(search.error);
     return (
       <div className="mt-8 text-zinc-400">
-        Error loading anime: {search.error.message}
+        Error loading {copy.noun}: {search.error.message}
       </div>
     );
   }
@@ -222,7 +227,7 @@ export const SearchCatalog = () => {
       {/* Header */}
       <section>
         <p className={text.eyebrow}>
-          {isSearching ? "Search" : "Anime discovery"}
+          {isSearching ? "Search" : `${capitalize(copy.noun)} discovery`}
         </p>
         <h1 className={cn(text.pageTitle, "mt-3 break-words")}>{title}</h1>
         {isSearching ? (
@@ -233,11 +238,7 @@ export const SearchCatalog = () => {
             remotePending={search.remotePending}
           />
         ) : (
-          <p className={text.pageSubtitle}>
-            Every show in Issho, grouped into series. Search from the bar above
-            to find anything else — whatever you add drops straight into your
-            list.
-          </p>
+          <p className={text.pageSubtitle}>{copy.browseSubtitle}</p>
         )}
       </section>
 
@@ -320,7 +321,7 @@ export const SearchCatalog = () => {
               <p className="font-mono text-xs text-zinc-600">
                 {isSearching
                   ? `${results.length} ${results.length === 1 ? "result" : "results"}`
-                  : `${totalFranchises} ${totalFranchises === 1 ? "franchise" : "franchises"}`}
+                  : plural(totalFranchises, copy.browseUnit, copy.browseUnits)}
               </p>
             )}
             {!isSearching && !search.isLoading && (
@@ -346,6 +347,7 @@ export const SearchCatalog = () => {
             rateLimited={search.rateLimited}
             remoteFailed={search.remoteFailed}
             showSignInHint={search.showSignInHint}
+            noun={copy.noun}
           />
         ) : paginatedGroups.length > 0 ? (
           <>
@@ -364,20 +366,19 @@ export const SearchCatalog = () => {
             />
           </>
         ) : (
-          <div className="rounded-xl border border-dashed border-zinc-800 bg-zinc-950 px-5 py-16 text-center">
-            <p className="text-sm font-semibold text-zinc-200">
-              No anime in the database yet
-            </p>
-            <p className="mt-2 text-sm text-zinc-500">
-              Search for a title to add the first one.
-            </p>
-          </div>
+          <EmptyState
+            title={`No ${copy.noun} in the database yet`}
+            hint="Search for a title to add the first one."
+          />
         )}
       </section>
     </div>
   );
   // #endregion Render
 };
+
+const capitalize = (word: string): string =>
+  word.charAt(0).toUpperCase() + word.slice(1);
 
 // #region Subcomponents
 /** Phones have no navbar box, so the page carries its own (bound to the same
@@ -445,7 +446,10 @@ const SearchResultsGrid = ({
   rateLimited,
   remoteFailed,
   showSignInHint,
+  noun,
 }: {
+  /** "anime" or "manga", for the sign-in hint. */
+  noun: string;
   results: SearchItem[];
   loading: boolean;
   query: string;
@@ -470,21 +474,22 @@ const SearchResultsGrid = ({
     return (
       <>
         {aniListNote}
-        <div className="rounded-xl border border-dashed border-zinc-800 bg-zinc-950 px-5 py-16 text-center">
-          <p className="text-sm font-semibold text-zinc-200">
-            {scope === "list"
+        <EmptyState
+          title={
+            scope === "list"
               ? `Nothing on your list matches “${query}”`
-              : `Nothing called “${query}”`}
-          </p>
-          <p className="mt-2 text-sm text-zinc-500">
-            {showSignInHint
+              : `Nothing called “${query}”`
+          }
+          hint={
+            showSignInHint
               ? "Sign in to search AniList's full catalog for more titles."
               : query.length < MIN_REMOTE_QUERY_LENGTH
                 ? "Keep typing to search AniList too."
-                : "Try a different title, character, or alternate spelling."}
-          </p>
-          {showSignInHint && <SignInHintLink />}
-        </div>
+                : "Try a different title, character, or alternate spelling."
+          }
+        >
+          {showSignInHint && <SignInHintLink noun={noun} />}
+        </EmptyState>
       </>
     );
   }
@@ -521,19 +526,19 @@ const SearchResultsGrid = ({
           <p className="text-sm text-zinc-400">
             Can't find what you're looking for?
           </p>
-          <SignInHintLink />
+          <SignInHintLink noun={noun} />
         </div>
       )}
     </>
   );
 };
 
-const SignInHintLink = () => (
+const SignInHintLink = ({ noun }: { noun: string }) => (
   <Link
     to="/signin"
     className="mt-2 inline-flex text-sm font-medium text-rose-400 transition-colors hover:text-rose-300"
   >
-    Sign in to search + browse more anime
+    Sign in to search + browse more {noun}
   </Link>
 );
 

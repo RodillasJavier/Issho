@@ -88,12 +88,12 @@ export const addUserFranchiseEntry = async (
  * Update an existing user franchise entry
  *
  * @param entryId uuid of the user franchise entry
- * @param updates partial updates to apply (status, rating, or review)
+ * @param updates partial updates to apply (status, score, or review)
  * @returns the updated UserFranchiseEntry
  */
 export const updateUserFranchiseEntry = async (
   entryId: string,
-  updates: Partial<Pick<UserFranchiseEntry, "status" | "rating" | "review">>
+  updates: Partial<Pick<UserFranchiseEntry, "status" | "score" | "review">>
 ): Promise<UserFranchiseEntry> => {
   const { data, error } = await supabase
     .from("user_franchise_entries")

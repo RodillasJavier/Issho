@@ -7,8 +7,14 @@
  * database" step behind a single "add to list" action.
  */
 import { importAnimeFromAniList } from "./animeImport";
-import { addListEntry } from "../services/supabase/userLists";
-import type { AnimeStatus } from "../types/database.types";
+import { animeCatalogQueryKey } from "../services/supabase/anime";
+import {
+  addListEntry,
+  listInvalidationKeys,
+  removeListEntry,
+  updateListEntry,
+} from "../services/supabase/userLists";
+import type { Anime, AnimeStatus } from "../types/database.types";
 import type { ListEntry } from "../types/listEntry";
 
 /**
@@ -35,3 +41,39 @@ export const addAniListAnimeToList = async (
     announce: true,
   });
 };
+
+/**
+ * How a status button writes one AniList title's list slot, whether or not
+ * Issho has the title yet: adding one it doesn't have imports it first. Adds
+ * and changes post to the feed. Spread into `useListStatusMutations` or
+ * `useListStatusEntry`.
+ *
+ * @param anime the title's local row, or null when it isn't imported
+ * @param anilistId AniList media id; only needed when `anime` is null
+ * @param userId uuid of the signed-in user (nothing is written without one)
+ */
+export const titleStatusWrites = ({
+  anime,
+  anilistId,
+  userId,
+}: {
+  anime: Anime | null;
+  anilistId: number | null;
+  userId: string | undefined;
+}) => ({
+  addEntry: (status: AnimeStatus): Promise<ListEntry> =>
+    anime
+      ? addListEntry({ kind: "anime", anime_id: anime.id }, userId!, status, {
+          announce: true,
+        })
+      : addAniListAnimeToList(anilistId!, userId!, status),
+  updateEntry: (entry: ListEntry, status: AnimeStatus) =>
+    updateListEntry(entry, { status }, { announce: true }),
+  removeEntry: removeListEntry,
+  invalidateKeys: [
+    ...listInvalidationKeys(userId),
+    ["entries"],
+    // Only an import changes the catalog.
+    ...(anime ? [] : [animeCatalogQueryKey]),
+  ],
+});

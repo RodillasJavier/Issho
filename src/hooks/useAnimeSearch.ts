@@ -2,8 +2,9 @@
  * src/hooks/useAnimeSearch.ts
  *
  * The catalog search behind both the navbar dropdown and /search: instant
- * in-memory matches over the local `["anime"]` list, grouped by franchise,
- * plus debounced AniList results for titles Issho doesn't have yet.
+ * in-memory matches over the local catalog, grouped by franchise, plus
+ * debounced AniList results for titles Issho doesn't have yet. It searches
+ * one site at a time: the current media mode narrows both halves.
  *
  * AniList is a third-party API this app calls straight from the browser, so
  * it's only ever queried for signed-in visitors, on the settled (debounced)
@@ -12,16 +13,16 @@
  */
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useAnimeCatalog } from "./useAnimeCatalog";
 import { useAuth } from "./useAuth";
+import { useMediaMode } from "./useMediaMode";
+import { ofMediaType } from "../services/supabase/anime";
 import {
-  animeCatalogQueryKey,
-  fetchAllAnime,
-} from "../services/supabase/anime";
-import { searchAnimeFromAniList } from "../api/animeSearch";
-import {
-  AniListRateLimitError,
-  type AniListMedia,
-} from "../services/anilistApi";
+  anilistSearchQueryKey,
+  searchAnimeFromAniList,
+} from "../api/animeSearch";
+import { anilistRetryOptions, isRateLimited } from "../api/anilistRetry";
+import type { AniListMedia } from "../services/anilistApi";
 import { groupAnimeByFranchise, type FranchiseGroup } from "../utils/franchise";
 import { splitGenres } from "../utils/anime";
 import type { Anime } from "../types/database.types";
@@ -29,12 +30,6 @@ import type { Anime } from "../types/database.types";
 // #region Types
 export const MIN_REMOTE_QUERY_LENGTH = 2;
 export const REMOTE_DEBOUNCE_MS = 400;
-
-/** A rate-limited search is retried this many times before giving up. */
-const MAX_RATE_LIMIT_RETRIES = 2;
-/** AniList's Retry-After defaults to a minute; never make a search wait longer. */
-const MAX_RETRY_DELAY_MS = 60_000;
-const CATALOG_STALE_MS = 5 * 60 * 1000;
 
 /**
  * One local hit: the franchise group it belongs to, plus which of that
@@ -98,6 +93,7 @@ export function useAnimeSearch({
   enabled = true,
 }: UseAnimeSearchOptions) {
   const { user, initializing } = useAuth();
+  const { mode } = useMediaMode();
 
   const trimmedQuery = query.trim();
   const isSearching = trimmedQuery.length > 0;
@@ -106,31 +102,22 @@ export function useAnimeSearch({
   const wantsRemote =
     canSearchRemote && remoteQuery.length >= MIN_REMOTE_QUERY_LENGTH;
 
-  const catalog = useQuery<Anime[], Error>({
-    queryKey: animeCatalogQueryKey,
-    queryFn: fetchAllAnime,
-    enabled,
-    // Every import invalidates it, so there's no need to refetch the whole
-    // catalog each time the search is opened.
-    staleTime: CATALOG_STALE_MS,
-  });
+  const catalog = useAnimeCatalog(enabled);
   // The navbar's search stays mounted on every page; while it's closed, skip
-  // indexing the (possibly cached) catalog altogether.
-  const data = enabled ? catalog.data : undefined;
+  // indexing the (possibly cached) catalog altogether. Everything below sees
+  // only the current site's rows.
+  const data = useMemo(
+    () =>
+      enabled && catalog.data ? ofMediaType(catalog.data, mode) : undefined,
+    [enabled, catalog.data, mode]
+  );
 
   const remote = useQuery<AniListMedia[], Error>({
-    queryKey: ["anilistSearch", remoteQuery],
-    queryFn: () => searchAnimeFromAniList(remoteQuery),
+    queryKey: anilistSearchQueryKey(remoteQuery, mode),
+    queryFn: () => searchAnimeFromAniList(remoteQuery, mode),
     enabled: enabled && wantsRemote,
     staleTime: 5 * 60 * 1000,
-    retry: (failureCount, error) =>
-      error instanceof AniListRateLimitError
-        ? failureCount < MAX_RATE_LIMIT_RETRIES
-        : failureCount < 1,
-    retryDelay: (_, error) =>
-      error instanceof AniListRateLimitError
-        ? Math.min(error.retryAfterSec * 1000, MAX_RETRY_DELAY_MS)
-        : 1000,
+    ...anilistRetryOptions,
   });
 
   // Only AniList's answer for what's in the box now. During the debounce the
@@ -237,10 +224,7 @@ export function useAnimeSearch({
   // Like `remoteData`, only about the term in the box now — not a failure
   // left over from the previous one during the debounce.
   const remoteCurrent = remoteQuery === trimmedQuery;
-  const rateLimited =
-    remoteCurrent &&
-    (remote.failureReason instanceof AniListRateLimitError ||
-      remote.error instanceof AniListRateLimitError);
+  const rateLimited = remoteCurrent && isRateLimited(remote);
 
   return {
     catalog: data,

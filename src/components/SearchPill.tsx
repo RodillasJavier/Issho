@@ -1,7 +1,7 @@
 /**
  * src/components/SearchPill.tsx
  *
- * The anime search box, in every place it appears: the navbar (collapsed to
+ * The search box (anime or manga, by site), in every place it appears: the navbar (collapsed to
  * an icon until the bar is hovered), the mobile search sheet, and the /search
  * page's own box on phones. A search field with a Browse segment built into
  * its right end, so the catalog is one click from anywhere without a
@@ -12,12 +12,15 @@ import type { InputHTMLAttributes, KeyboardEvent, Ref } from "react";
 import { Link } from "react-router";
 import { LayoutGridIcon, Loader2Icon, SearchIcon, XIcon } from "lucide-react";
 import { SEARCH_SHORTCUT_LABEL } from "../constants/search";
+import { useMediaMode } from "../hooks/useMediaMode";
+import { MEDIA_COPY } from "../constants/mediaCopy";
 import { cn, focusRing, radius } from "../styles/tokens";
 
 // #region Types
 /**
  * - `collapsed`: navbar at rest — just the icon; grows (Browse included) when
- *   the navbar is hovered.
+ *   the navbar is hovered, from `lg` up. Narrower bars have no room for that,
+ *   so there it opens on focus only.
  * - `focused`: the viewer is in the box — widest, rose ring.
  * - `page`: on /search, not focused — rose tint, query and Browse showing.
  * - `sheet`: full-width, for the mobile sheet and /search on phones.
@@ -45,10 +48,10 @@ const BOX_TONES: Record<SearchPillTone, string> = {
   collapsed: cn(
     "h-10 w-10 border-transparent text-content-muted",
     "group-hover/nav:border-line group-hover/nav:bg-white/3 group-hover/nav:text-zinc-300",
-    "md:group-hover/nav:w-52 lg:group-hover/nav:w-62.5"
+    "lg:group-hover/nav:w-52 xl:group-hover/nav:w-62.5"
   ),
-  focused: "h-10 w-80 border-accent-line bg-field text-accent-line lg:w-92.5",
-  page: "h-10 w-72 border-accent-line/45 bg-accent/6 text-accent-line lg:w-80",
+  focused: "h-10 w-56 border-accent-line bg-field text-accent-line lg:w-92.5",
+  page: "h-10 w-56 border-accent-line/45 bg-accent/6 text-accent-line lg:w-80",
   sheet: "h-11 w-full border-accent-line bg-field text-accent-line",
 };
 
@@ -66,6 +69,7 @@ export const SearchPill = ({
   className,
 }: SearchPillProps) => {
   const isSheet = tone === "sheet";
+  const { noun } = MEDIA_COPY[useMediaMode().mode];
 
   return (
     <div
@@ -77,7 +81,7 @@ export const SearchPill = ({
       )}
     >
       <label
-        title={`Search anime (${SEARCH_SHORTCUT_LABEL})`}
+        title={`Search ${noun} (${SEARCH_SHORTCUT_LABEL})`}
         className={cn(
           "flex h-full min-w-0 flex-1 cursor-text items-center gap-2 pr-2",
           isSheet ? "pl-3.5" : "pl-2.75"
@@ -93,8 +97,8 @@ export const SearchPill = ({
           ref={inputRef}
           id={inputId}
           type="search"
-          aria-label="Search anime"
-          placeholder="Search anime"
+          aria-label={`Search ${noun}`}
+          placeholder={`Search ${noun}`}
           autoComplete="off"
           spellCheck={false}
           autoFocus={autoFocus}
@@ -139,7 +143,7 @@ export const SearchPill = ({
           "transition-[max-width,opacity,background-color,color,margin] duration-300 ease-out",
           focusRing,
           tone === "collapsed"
-            ? "max-w-0 opacity-0 group-hover/nav:mr-1 group-hover/nav:max-w-28 group-hover/nav:opacity-100 focus-visible:mr-1 focus-visible:max-w-28 focus-visible:opacity-100"
+            ? "max-w-0 opacity-0 lg:group-hover/nav:mr-1 lg:group-hover/nav:max-w-28 lg:group-hover/nav:opacity-100 focus-visible:mr-1 focus-visible:max-w-28 focus-visible:opacity-100"
             : "mr-1 max-w-28 opacity-100",
           browseActive
             ? "bg-accent/10 text-accent-text-hover"

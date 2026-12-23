@@ -222,12 +222,12 @@ export const addUserAnimeEntry = async (
  * status and rating rather than the frozen post values.
  *
  * @param entryId uuid of the user anime entry
- * @param updates partial updates to apply (status, rating, or review)
+ * @param updates partial updates to apply (status, score, or review)
  * @returns the updated UserAnimeEntry
  */
 export const updateUserAnimeEntryFields = async (
   entryId: string,
-  updates: Partial<Pick<UserAnimeEntry, "status" | "rating" | "review">>
+  updates: Partial<Pick<UserAnimeEntry, "status" | "score" | "review">>
 ): Promise<UserAnimeEntry> => {
   // updated_at is maintained by the update_user_anime_entries_updated_at
   // trigger, unlike user_franchise_entries which has none and stamps by hand.
@@ -248,17 +248,17 @@ export const updateUserAnimeEntryFields = async (
  * when the status actually changed.
  *
  * @param entryId uuid of the user anime entry
- * @param updates partial updates to apply (status, rating, or review)
+ * @param updates partial updates to apply (status, score, or review)
  * @returns the updated UserAnimeEntry
  */
 export const updateUserAnimeEntry = async (
   entryId: string,
-  updates: Partial<Pick<UserAnimeEntry, "status" | "rating" | "review">>
+  updates: Partial<Pick<UserAnimeEntry, "status" | "score" | "review">>
 ): Promise<UserAnimeEntry> => {
   // First, fetch the current entry to compare values
   const { data: currentEntry, error: fetchError } = await supabase
     .from("user_anime_entries")
-    .select("user_id, anime_id, status, rating")
+    .select("user_id, anime_id, status")
     .eq("id", entryId)
     .single();
   if (fetchError) throw new Error(fetchError.message);

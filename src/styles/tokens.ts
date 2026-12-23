@@ -66,6 +66,11 @@ export const surface = {
    * rounding and padding, since those vary with the panel's size. */
   floatingPanel:
     "border border-line bg-field/95 text-sm shadow-lg backdrop-blur-xl",
+  /** The same panel, opaque, for one opening out of the navbar pill. The
+   * pill's own backdrop-filter makes it the backdrop root, so a blur in there
+   * never reaches the page and the translucent recipe just shows the page
+   * through — which a panel full of text can't afford. */
+  floatingPanelSolid: "border border-line bg-field text-sm shadow-lg",
 } as const;
 
 /** Tone recipes shared by Banner and StatusPill. */

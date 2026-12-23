@@ -12,6 +12,9 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { useAuth } from "../hooks/useAuth";
+import { useMediaMode } from "../hooks/useMediaMode";
+import { MEDIA_COPY } from "../constants/mediaCopy";
+import { entriesForMedia } from "../utils/entryDisplay";
 import { getProfileByUsername } from "../services/supabase/profiles";
 import {
   getFriends,
@@ -31,6 +34,7 @@ import { FriendChannel } from "../components/FriendChannel";
 import { FriendDirectoryCard } from "../components/FriendDirectoryCard";
 import { EmptyFeedState } from "../components/EntryList";
 import { Skeleton } from "../components/ui/Skeleton";
+import { invalidateNotifications } from "../services/supabase/notifications";
 import type { Entry, Friendship, Profile } from "../types/database.types";
 
 type FriendsViewMode = "channels" | "directory";
@@ -48,6 +52,7 @@ const FRIENDS_VIEWS: {
 export const FriendsPage = () => {
   const { username } = useParams<{ username: string }>();
   const { user, initializing } = useAuth();
+  const { mode } = useMediaMode();
   const queryClient = useQueryClient();
   const [viewMode, setViewMode] = useState<FriendsViewMode>("channels");
 
@@ -66,16 +71,23 @@ export const FriendsPage = () => {
     enabled: !!user && !!profile?.id,
   });
 
-  const { data: allEntries, isLoading: entriesLoading } = useQuery({
+  const { data: fetchedEntries, isLoading: entriesLoading } = useQuery({
     queryKey: entriesQueryKey(user?.id),
     queryFn: fetchEntriesWithCounts,
     enabled: !!user,
   });
+  // Split by site before the per-friend newest-3 slice below; slicing first
+  // would let three anime posts hide a friend's manga activity entirely.
+  const allEntries = useMemo(
+    () => fetchedEntries && entriesForMedia(fetchedEntries, mode),
+    [fetchedEntries, mode]
+  );
 
   const unfriendMutation = useMutation({
     mutationFn: (friendshipId: string) => unfriend(friendshipId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["friends", profile?.id] });
+      invalidateNotifications(queryClient);
     },
   });
 
@@ -145,7 +157,7 @@ export const FriendsPage = () => {
       <section className="border-b border-neutral-800 pb-7 sm:flex sm:items-end sm:justify-between sm:gap-8">
         <div>
           <p className="font-mono text-xs font-medium uppercase tracking-widest text-rose-400">
-            Your anime circle
+            Your {MEDIA_COPY[mode].noun} circle
           </p>
 
           <div className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1">
@@ -154,8 +166,8 @@ export const FriendsPage = () => {
             </h1>
             <p className="text-sm text-neutral-500">
               {isOwnProfile
-                ? "Follow what your friends are watching, then manage your circle from one place."
-                : `${profile.username}'s anime circle.`}
+                ? `Follow what your friends are ${MEDIA_COPY[mode].doing}, then manage your circle from one place.`
+                : `${profile.username}'s ${MEDIA_COPY[mode].noun} circle.`}
             </p>
           </div>
         </div>

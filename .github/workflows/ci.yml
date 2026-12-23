@@ -86,6 +86,13 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # Must run first: outgoing connections get local ports from 32768-60999, so
+      # one can take a Supabase port and fail `supabase start` with "address
+      # already in use". Reserved ports can still be listened on. Keep the range
+      # in step with supabase/config.toml.
+      - name: Reserve Supabase ports
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54420-54429
+
       - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v7

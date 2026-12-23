@@ -28,16 +28,18 @@ import {
   listTargetQueryKey,
 } from "../services/supabase/userLists";
 import {
-  LIST_ENTRY_COPY,
+  listEntryCopy,
   LIST_STATUS_BUTTON_BASE_CLASSNAME,
 } from "../constants/listEntry";
-import { STATUS_LABELS, STATUS_COLORS } from "../constants/animeStatus";
+import { statusLabel, STATUS_COLORS } from "../constants/animeStatus";
 import type { ListEntry, ListTarget } from "../types/listEntry";
-import type { AnimeStatus } from "../types/database.types";
+import type { AnimeStatus, MediaType } from "../types/database.types";
 
 // #region Types
 interface ListStatusButtonProps {
   target: ListTarget;
+  /** The title's medium, for the wording ("Watching" vs "Reading"). */
+  media: MediaType;
   /** Series display title, for the seasons prompt. Franchise targets only. */
   franchiseTitle?: string;
   /**
@@ -52,13 +54,14 @@ interface ListStatusButtonProps {
 // #region Component Logic
 export const ListStatusButton = ({
   target,
+  media,
   franchiseTitle,
   // Adding a season is itself the statement; tracking a series is not, since
   // the feed has no series-level post for it to become.
   announce = target.kind === "anime",
 }: ListStatusButtonProps) => {
   const { user } = useAuth();
-  const copy = LIST_ENTRY_COPY[target.kind];
+  const copy = listEntryCopy(target.kind, media);
   const [showSeasonsPrompt, setShowSeasonsPrompt] = useState(false);
 
   const {
@@ -136,7 +139,7 @@ export const ListStatusButton = ({
           className={`${buttonBase} cursor-pointer ${STATUS_COLORS[listEntry.status]}`}
         >
           {copy.statusPrefix}
-          {STATUS_LABELS[listEntry.status]}
+          {statusLabel(listEntry.status, media)}
           <ChevronDown className="size-4" />
         </button>
       ) : (
@@ -156,6 +159,7 @@ export const ListStatusButton = ({
             currentStatus={listEntry?.status}
             onSelect={handleStatusSelect}
             isMutating={isMutating}
+            media={media}
           />
         </div>
       )}

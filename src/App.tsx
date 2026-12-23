@@ -23,6 +23,7 @@ import { ForgotPassword } from "./pages/ForgotPassword";
 import { ResetPassword } from "./pages/ResetPassword";
 import { CreateEntryPage } from "./pages/CreateEntryPage";
 import { EntryPage } from "./pages/EntryPage";
+import { CalendarPage } from "./pages/CalendarPage";
 import { LegacyAnimeListRedirect, SearchPage } from "./pages/SearchPage";
 import { CreateAnimePage } from "./pages/CreateAnimePage";
 import { AnimePage } from "./pages/AnimePage";
@@ -30,6 +31,7 @@ import { FranchisePage } from "./pages/FranchisePage";
 import { UserProfilePage } from "./pages/UserProfilePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { FriendsPage } from "./pages/FriendsPage";
+import { NotificationsPage } from "./pages/NotificationsPage";
 
 export const router = createBrowserRouter(
   createRoutesFromElements(
@@ -52,7 +54,12 @@ export const router = createBrowserRouter(
         <Route path="/anime" element={<LegacyAnimeListRedirect />} />
         <Route path="/anime/create" element={<CreateAnimePage />} />
         <Route path="/anime/:id" element={<AnimePage />} />
+        {/* Same page: manga rows live in the anime table (media_type). */}
+        <Route path="/manga/:id" element={<AnimePage />} />
         <Route path="/series/:franchiseKey" element={<FranchisePage />} />
+
+        {/* What's airing */}
+        <Route path="/calendar" element={<CalendarPage />} />
 
         {/* User Profiles */}
         <Route path="/profile/:username" element={<UserProfilePage />} />
@@ -64,6 +71,9 @@ export const router = createBrowserRouter(
           path="/profile/edit"
           element={<Navigate to="/settings" replace />}
         />
+
+        {/* Notifications */}
+        <Route path="/notifications" element={<NotificationsPage />} />
       </Route>
     </>
   )

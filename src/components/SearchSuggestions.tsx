@@ -18,7 +18,9 @@ import { useAuth } from "../hooks/useAuth";
 import { addAniListAnimeToList } from "../api/watchlist";
 import { listInvalidationKeys } from "../services/supabase/userLists";
 import { animeCatalogQueryKey } from "../services/supabase/anime";
-import { STATUS_BADGE_STYLES, STATUS_LABELS } from "../constants/animeStatus";
+import { STATUS_BADGE_STYLES, statusLabel } from "../constants/animeStatus";
+import { useMediaMode } from "../hooks/useMediaMode";
+import { MEDIA_COPY } from "../constants/mediaCopy";
 import { Skeleton } from "./ui/Skeleton";
 import { cn, focusRing, radius } from "../styles/tokens";
 import {
@@ -154,6 +156,7 @@ const EmptyQueryState = ({
   onPickRecent: (term: string) => void;
 }) => {
   const { browseGenres, recent, buzz, search } = model;
+  const { noun } = MEDIA_COPY[useMediaMode().mode];
 
   return (
     <>
@@ -169,7 +172,7 @@ const EmptyQueryState = ({
               "border-accent-line/45 bg-accent/8 font-semibold text-accent-text-hover hover:border-accent-line"
             )}
           >
-            All anime
+            All {noun}
             <ArrowRightIcon aria-hidden className="size-3.5" />
           </Link>
           {search.isLoading
@@ -619,17 +622,20 @@ const Cover = ({ url }: { url: string | null }) =>
     <span aria-hidden className="h-14 w-10 shrink-0 rounded-md bg-line" />
   );
 
-const StatusBadge = ({ status }: { status: AnimeStatus }) => (
-  <span
-    className={cn(
-      "shrink-0 border px-2.5 py-1 text-xs font-medium",
-      radius.pill,
-      STATUS_BADGE_STYLES[status].className
-    )}
-  >
-    {STATUS_LABELS[status]}
-  </span>
-);
+const StatusBadge = ({ status }: { status: AnimeStatus }) => {
+  const { mode } = useMediaMode();
+  return (
+    <span
+      className={cn(
+        "shrink-0 border px-2.5 py-1 text-xs font-medium",
+        radius.pill,
+        STATUS_BADGE_STYLES[status].className
+      )}
+    >
+      {statusLabel(status, mode)}
+    </span>
+  );
+};
 
 /** Visual only (it sits inside the listbox); ResultsState announces the same
  * message from a status region outside it. */

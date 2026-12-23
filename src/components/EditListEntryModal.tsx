@@ -12,15 +12,18 @@
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../hooks/useAuth";
+import { useFranchiseMembers } from "../hooks/useFranchiseMembers";
 import {
   updateListEntry,
   removeListEntry,
   listInvalidationKeys,
 } from "../services/supabase/userLists";
-import { LIST_ENTRY_COPY } from "../constants/listEntry";
+import { listEntryCopy } from "../constants/listEntry";
 import { EntryEditModal } from "./EntryEditModal";
 import { SeasonsCompletedPrompt } from "./SeasonsCompletedPrompt";
+import { toRateTarget } from "../utils/helpMeRate";
 import type { ListEntry } from "../types/listEntry";
+import { listEntryMedia } from "../utils/listEntries";
 
 // #region Types
 interface EditListEntryModalProps {
@@ -39,10 +42,22 @@ export const EditListEntryModal = ({
 }: EditListEntryModalProps) => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const copy = LIST_ENTRY_COPY[entry.kind];
+  const media = listEntryMedia(entry);
+  const copy = listEntryCopy(entry.kind, media);
+
+  // A series row carries no metadata, so its genres come from its members.
+  const { franchiseMembers } = useFranchiseMembers(
+    entry.kind === "franchise" ? entry.franchise_key : null
+  );
+  const rateTarget = toRateTarget(
+    entry,
+    title,
+    entry.kind === "franchise" ? (franchiseMembers ?? []) : [entry.anime]
+  );
 
   return (
     <EntryEditModal
+      media={media}
       eyebrow={copy.modalEyebrow}
       title={title}
       subtitle={copy.modalSubtitle}
@@ -53,8 +68,9 @@ export const EditListEntryModal = ({
       removeLabel={copy.removeLabel}
       removeConfirmText={copy.removeConfirmText}
       initialStatus={entry.status}
-      initialRating={entry.rating}
+      initialScore={entry.score}
       initialReview={entry.review}
+      rateTarget={rateTarget}
       onUpdate={(updates) => updateListEntry(entry, updates)}
       onRemove={() => removeListEntry(entry)}
       onInvalidate={() => {

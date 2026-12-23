@@ -16,7 +16,7 @@
  * path, which never receives author identity at all.
  */
 import supabase from "../../supabase-client";
-import type { Entry, PublicEntry } from "../../types/database.types";
+import type { Entry, MediaType, PublicEntry } from "../../types/database.types";
 import { applyVoteToCache } from "./voteToggle";
 
 // #region Types
@@ -30,7 +30,7 @@ interface EntryWithCounts {
   likes_count: number;
   dislikes_count: number;
   comment_count: number;
-  rating_value: number | null;
+  score_value: number | null;
   status_value: string | null;
   franchise_key: number | null;
   user_vote: number | null;
@@ -43,6 +43,7 @@ interface AnimeData {
   franchise_title: string | null;
   franchise_key: number | null;
   banner_image_url: string | null;
+  media_type: MediaType;
 }
 
 interface ProfileData {
@@ -60,11 +61,19 @@ interface ProfileData {
 export const entriesQueryKey = (userId: string | undefined) =>
   ["entries", userId] as const;
 
-/** Query key for the de-identified logged-out feed. */
-export const publicEntriesQueryKey = ["publicEntries"] as const;
+/**
+ * Query key for the de-identified logged-out feed, per site: that feed is
+ * capped in SQL, so each site asks for its own rows rather than splitting one
+ * capped page in the browser. (The signed-in feed above has no limit of its
+ * own and is split client-side instead — its key must stay exact for the
+ * vote/comment cache patches.)
+ */
+export const publicEntriesQueryKey = (mediaType: MediaType) =>
+  ["publicEntries", mediaType] as const;
 
+// `media_type` is what every feed surface splits the two sites on.
 const FEED_ANIME_COLUMNS =
-  "id, name, cover_image_url, franchise_title, franchise_key, banner_image_url";
+  "id, name, cover_image_url, franchise_title, franchise_key, banner_image_url, media_type";
 
 /**
  * Attach anime rows (public data) to a set of entries, joined in memory.
@@ -126,9 +135,15 @@ export const fetchEntriesWithCounts = async (): Promise<Entry[]> => {
  * table: that RPC's return type has no user_id column and there is no
  * profiles lookup here, so no author identity ever reaches the browser.
  * Anime art is still joined — it carries nothing identifying.
+ *
+ * @param mediaType which site's posts to return
  */
-export const fetchPublicFeed = async (): Promise<PublicEntry[]> => {
-  const { data, error } = await supabase.rpc("get_public_feed");
+export const fetchPublicFeed = async (
+  mediaType: MediaType
+): Promise<PublicEntry[]> => {
+  const { data, error } = await supabase.rpc("get_public_feed", {
+    media_filter: mediaType,
+  });
   if (error) throw new Error(error.message);
 
   const entries = (data ?? []) as PublicEntry[];

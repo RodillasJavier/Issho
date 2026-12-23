@@ -6,10 +6,12 @@
  */
 import { MessageCircle, Star } from "lucide-react";
 import { getEntryTypeLabel } from "../constants/entryTypes";
-import { STATUS_COLORS, STATUS_LABELS } from "../constants/animeStatus";
+import { STATUS_COLORS, statusLabel } from "../constants/animeStatus";
+import { getEntryMediaType } from "../utils/entryDisplay";
 import type { Entry, PublicEntry } from "../types/database.types";
 import { EntryTypeIcon } from "./EntryTypeIcon";
 import { EntryVoteButtons } from "./EntryVoteButtons";
+import { ScoreText } from "./ScoreText";
 
 interface EntryRowPartProps {
   entry: Entry | PublicEntry;
@@ -26,13 +28,13 @@ export const EntryMetaBadges = ({ entry }: EntryRowPartProps) => (
       <span
         className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${STATUS_COLORS[entry.status_value]}`}
       >
-        {STATUS_LABELS[entry.status_value]}
+        {statusLabel(entry.status_value, getEntryMediaType(entry))}
       </span>
     )}
-    {entry.rating_value && (
+    {entry.score_value && (
       <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-yellow-500">
         <Star className="size-3 fill-current" />
-        {entry.rating_value}/10
+        <ScoreText score={entry.score_value} />
       </span>
     )}
   </>

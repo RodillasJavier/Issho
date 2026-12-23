@@ -30,8 +30,11 @@ import { EntryAuthorTake, type SeriesProgress } from "./EntryAuthorTake";
 import { EntryShowCard } from "./EntryShowCard";
 import { Skeleton } from "./ui/Skeleton";
 import { getEntryTypeLabel } from "../constants/entryTypes";
-import { formatLabel } from "../constants/animeFormat";
-import { LIST_ENTRY_COPY } from "../constants/listEntry";
+import { listEntryCopy } from "../constants/listEntry";
+import { MEDIA_COPY } from "../constants/mediaCopy";
+import { useSyncMediaMode } from "../hooks/useMediaMode";
+import { animeDetailPath, titleMeta } from "../utils/anime";
+import { getEntryMediaType } from "../utils/entryDisplay";
 import { WatchStatusBadge } from "./WatchStatusBadge";
 import { UserInfo } from "./UserInfo";
 import { EntryTypeIcon } from "./EntryTypeIcon";
@@ -53,6 +56,7 @@ import {
   type PublicEntry,
 } from "../types/database.types";
 import type { ListTarget } from "../types/listEntry";
+import { ScoreText } from "./ScoreText";
 
 interface EntryDetailProps {
   entryId: string;
@@ -109,6 +113,9 @@ export const EntryDetail = ({ entryId }: EntryDetailProps) => {
 
   const authorId = data && hasAuthor(data) ? data.user_id : undefined;
   const animeId = data?.anime_id;
+  // A post belongs to its title's site, so a shared link opens the right one.
+  useSyncMediaMode(data?.anime?.media_type);
+
   const animeFranchiseKey = data?.anime?.franchise_key ?? null;
   const isOwnEntry = !!user && authorId === user.id;
   // Series-level entries lead with the author's franchise tracking; per-season
@@ -198,9 +205,9 @@ export const EntryDetail = ({ entryId }: EntryDetailProps) => {
   const displayStatus = authorLiveEntry
     ? authorLiveEntry.status
     : (data?.status_value ?? null);
-  const displayRating = authorLiveEntry
-    ? authorLiveEntry.rating
-    : (data?.rating_value ?? null);
+  const displayScore = authorLiveEntry
+    ? authorLiveEntry.score
+    : (data?.score_value ?? null);
 
   const seriesTitle = franchiseDisplayTitle(members);
   // #endregion Component Logic
@@ -256,6 +263,9 @@ export const EntryDetail = ({ entryId }: EntryDetailProps) => {
   }
 
   const anime = data.anime;
+  // Wording follows the post's own title, not the site mode: the two only
+  // differ for the instant before useSyncMediaMode catches up.
+  const media = getEntryMediaType(data);
   const profile = "profile" in data ? data.profile : null;
   const authorName = profile?.username ?? null;
   const bannerUrl = anime?.banner_image_url ?? anime?.cover_image_url;
@@ -264,7 +274,7 @@ export const EntryDetail = ({ entryId }: EntryDetailProps) => {
     : anime?.name;
   const subjectHref = isSeriesEntry
     ? `/series/${franchiseKey}`
-    : `/anime/${data.anime_id}`;
+    : animeDetailPath({ id: data.anime_id, media_type: media });
   const subjectTarget = isSeriesEntry ? franchiseTarget : seasonTarget;
 
   // Rail: the author's take. Signed out there is no author, so only the
@@ -284,7 +294,7 @@ export const EntryDetail = ({ entryId }: EntryDetailProps) => {
       sourceNote = `Live from ${listOwner} list.`;
     } else if (authorEntryError) {
       sourceNote = `Couldn't load ${listOwner} list — showing the values as posted.`;
-    } else if (!awaitingLive && (displayStatus || displayRating)) {
+    } else if (!awaitingLive && (displayStatus || displayScore)) {
       frozenNote = `As of posting — no longer in ${listOwner} list`;
     }
     if (isMultiEntryFranchise) {
@@ -294,7 +304,7 @@ export const EntryDetail = ({ entryId }: EntryDetailProps) => {
           ? undefined
           : {
               status: authorFranchiseEntry?.status ?? null,
-              rating: authorFranchiseEntry?.rating ?? null,
+              score: authorFranchiseEntry?.score ?? null,
               pending: !franchiseEntryFetched,
             },
         completed: completedSeasons,
@@ -309,6 +319,7 @@ export const EntryDetail = ({ entryId }: EntryDetailProps) => {
     user && subjectTarget ? (
       <ListStatusButton
         target={subjectTarget}
+        media={media}
         franchiseTitle={seriesTitle ?? undefined}
         announce={false}
       />
@@ -323,11 +334,7 @@ export const EntryDetail = ({ entryId }: EntryDetailProps) => {
         ),
         members.length > 0 ? `${members.length} seasons` : null,
       ]
-    : [
-        formatLabel(anime?.format),
-        anime?.year ? `${anime.year}` : null,
-        anime?.episode_count ? `${anime.episode_count} eps` : null,
-      ];
+    : [anime ? titleMeta(anime) : null];
   const showCover = isSeriesEntry
     ? (franchiseRootMember(members, franchiseKey)?.cover_image_url ??
       anime?.cover_image_url)
@@ -416,25 +423,29 @@ export const EntryDetail = ({ entryId }: EntryDetailProps) => {
           </p>
         ) : (
           <>
-            {data.entry_type === "rating" && data.rating_value ? (
+            {data.entry_type === "rating" && data.score_value ? (
               <p className="text-lg text-zinc-300">
                 Rated{" "}
                 <span className="font-semibold text-accent-line">
-                  {data.rating_value}/10
+                  <ScoreText score={data.score_value} />
                 </span>{" "}
                 at the time of posting
               </p>
             ) : data.status_value ? (
               <p className="flex flex-wrap items-center gap-3 text-xl text-zinc-300">
                 Marked as
-                <WatchStatusBadge status={data.status_value} size="md" />
+                <WatchStatusBadge
+                  status={data.status_value}
+                  media={media}
+                  size="md"
+                />
               </p>
             ) : null}
 
             {/* A post with no text still gets something to read. */}
             {anime?.description && (
               <section className="mt-7 max-w-3xl">
-                <h2 className={text.label}>About the show</h2>
+                <h2 className={text.label}>{MEDIA_COPY[media].aboutHeading}</h2>
                 <p className="mt-2.5 line-clamp-3 text-base leading-7 text-content-muted">
                   {anime.description}
                 </p>
@@ -466,11 +477,12 @@ export const EntryDetail = ({ entryId }: EntryDetailProps) => {
           heading={takeHeading}
           status={displayStatus}
           statusControl={isOwnEntry ? listButton : undefined}
-          rating={displayRating}
+          score={displayScore}
           pending={awaitingLive}
           sourceNote={sourceNote}
           frozenNote={frozenNote}
           series={seriesProgress}
+          media={media}
         >
           <LikeButton
             entryId={entryId}
@@ -486,7 +498,8 @@ export const EntryDetail = ({ entryId }: EntryDetailProps) => {
           meta={showMeta.filter(Boolean).join(" · ") || null}
           href={subjectHref}
           linkLabel={
-            LIST_ENTRY_COPY[isSeriesEntry ? "franchise" : "anime"].viewLabel
+            listEntryCopy(isSeriesEntry ? "franchise" : "anime", media)
+              .viewLabel
           }
           listControl={isOwnEntry ? undefined : listButton}
         />

@@ -18,7 +18,12 @@
 import { RATING_SCALES } from "../constants/ratingScale";
 import { combinedGenres } from "./anime";
 import { MAX_SCORE, snapScore } from "./score";
-import type { Anime, Franchise, RatingScale } from "../types/database.types";
+import type {
+  Anime,
+  Franchise,
+  MediaType,
+  RatingScale,
+} from "../types/database.types";
 import type { ListTarget } from "../types/listEntry";
 import type { ProfileListCardModel } from "./listEntries";
 
@@ -57,6 +62,8 @@ export interface RateTarget {
    * from everyone else's.
    */
   franchiseKey: number | null;
+  /** Its site: a title is only ever compared against others of its medium. */
+  media: MediaType;
   title: string;
   genres: string[];
 }
@@ -122,6 +129,9 @@ export const toRateTarget = (
     target.kind === "franchise"
       ? target.franchise_key
       : (anime[0]?.franchise_key ?? null),
+  // Series are anime only; manga is flat.
+  media:
+    target.kind === "franchise" ? "anime" : (anime[0]?.media_type ?? "anime"),
   title,
   genres: combinedGenres(anime),
 });

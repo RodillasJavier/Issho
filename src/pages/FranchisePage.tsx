@@ -18,6 +18,7 @@ import {
   yearRangeLabel,
 } from "../utils/franchise";
 import { splitGenres } from "../utils/anime";
+import { useSyncMediaMode } from "../hooks/useMediaMode";
 import { DetailHero } from "../components/DetailHero";
 import { DetailPageSkeleton } from "../components/DetailPageSkeleton";
 import { DetailSidebar } from "../components/DetailSidebar";
@@ -40,6 +41,8 @@ export const FranchisePage = () => {
   const franchiseKey = Number(franchiseKeyParam);
   const validKey = !Number.isNaN(franchiseKey);
   const { user } = useAuth();
+  // Series exist on the anime site only; a shared /series link opens it.
+  useSyncMediaMode("anime");
 
   const { franchiseMembers } = useFranchiseMembers(
     validKey ? franchiseKey : null
@@ -121,7 +124,7 @@ export const FranchisePage = () => {
         subtitle={subtitle || undefined}
         statusBadge={
           franchiseEntry ? (
-            <WatchStatusBadge status={franchiseEntry.status} />
+            <WatchStatusBadge status={franchiseEntry.status} media="anime" />
           ) : undefined
         }
         genres={genres}
@@ -131,7 +134,7 @@ export const FranchisePage = () => {
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
         <DetailSidebar
           score={franchiseEntry?.score ?? null}
-          secondaryStat={{ label: "Releases", value: franchiseMembers.length }}
+          stats={[{ label: "Releases", value: franchiseMembers.length }]}
           actions={
             <>
               <Link
@@ -144,6 +147,7 @@ export const FranchisePage = () => {
               {user && (
                 <ListStatusButton
                   target={{ kind: "franchise", franchise_key: franchiseKey }}
+                  media="anime"
                   franchiseTitle={title}
                 />
               )}

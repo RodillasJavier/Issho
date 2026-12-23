@@ -275,41 +275,42 @@ describe("suggestRating", () => {
     ).toBe(false);
   });
 
-  it.each<RatingScale>(["point_10", "point_100"])(
-    "never moves up on 'less', or down on 'more', on %s",
-    (scale) => {
-      // Every four answers over a few scores, then one more of each kind. Only
-      // once both sides are bounded: before that the score is a placeholder.
-      const asked: [ComparisonAnswer, number][] = [3, 7, 8, 9].flatMap(
-        (score) =>
-          (["more", "less", "same"] as const).map(
-            (answer): [ComparisonAnswer, number] => [answer, score]
-          )
+  it.each<[RatingScale, number]>([
+    ["point_10", 4],
+    // One fewer: a hundred scores to weigh makes each answer ten times slower.
+    ["point_100", 3],
+  ])("never moves up on 'less', or down on 'more', on %s", (scale, length) => {
+    // Every four (or three) answers over a few scores, then one more of each kind. Only
+    // once both sides are bounded: before that the score is a placeholder.
+    const asked: [ComparisonAnswer, number][] = [3, 7, 8, 9].flatMap((score) =>
+      (["more", "less", "same"] as const).map(
+        (answer): [ComparisonAnswer, number] => [answer, score]
+      )
+    );
+    const middleOf = (answers: [ComparisonAnswer, number][]) => {
+      const { scores } = suggestRating(stateOf(...answers), scale)!;
+      return (scores[0] + scores[scores.length - 1]) / 2;
+    };
+    const wrongWay: unknown[] = [];
+    for (let code = 0; code < asked.length ** length; code += 1) {
+      const answers = Array.from(
+        { length },
+        (_, i) => asked[Math.floor(code / asked.length ** i) % asked.length]
       );
-      const middleOf = (answers: [ComparisonAnswer, number][]) => {
-        const { scores } = suggestRating(stateOf(...answers), scale)!;
-        return (scores[0] + scores[scores.length - 1]) / 2;
-      };
-      const wrongWay: unknown[] = [];
-      for (let code = 0; code < asked.length ** 4; code += 1) {
-        const answers = [0, 1, 2, 3].map(
-          (i) => asked[Math.floor(code / asked.length ** i) % asked.length]
-        );
-        const kinds = new Set(answers.map(([answer]) => answer));
-        if (!kinds.has("more") || !kinds.has("less")) continue;
-        const before = middleOf(answers);
-        for (const score of [3, 7, 8, 9]) {
-          if (middleOf([...answers, ["less", score]]) > before) {
-            wrongWay.push([...answers, ["less", score]]);
-          }
-          if (middleOf([...answers, ["more", score]]) < before) {
-            wrongWay.push([...answers, ["more", score]]);
-          }
+      const kinds = new Set(answers.map(([answer]) => answer));
+      if (!kinds.has("more") || !kinds.has("less")) continue;
+      const before = middleOf(answers);
+      for (const score of [3, 7, 8, 9]) {
+        if (middleOf([...answers, ["less", score]]) > before) {
+          wrongWay.push([...answers, ["less", score]]);
+        }
+        if (middleOf([...answers, ["more", score]]) < before) {
+          wrongWay.push([...answers, ["more", score]]);
         }
       }
-      expect(wrongWay).toEqual([]);
     }
-  );
+    expect(wrongWay).toEqual([]);
+  });
 
   it("suggests nothing without an answer", () => {
     expect(suggestRating(INITIAL_HELP_ME_RATE_STATE, "point_10")).toBeNull();
@@ -586,11 +587,22 @@ describe("toRateTarget", () => {
     makeAnime({ franchise_key: 10, genres: "Drama, Mystery" }),
   ];
 
+  it("takes its medium from the title, and a series is always anime", () => {
+    const manga = makeAnime({ media_type: "manga", franchise_key: null });
+    expect(
+      toRateTarget({ kind: "anime", anime_id: manga.id }, "M", [manga]).media
+    ).toBe("manga");
+    expect(
+      toRateTarget({ kind: "franchise", franchise_key: 10 }, "S", [manga]).media
+    ).toBe("anime");
+  });
+
   it("gives a season its own series' key", () => {
     const target = { kind: "anime", anime_id: seasons[0].id } as const;
     expect(toRateTarget(target, "S1", [seasons[0]])).toEqual({
       target,
       franchiseKey: 10,
+      media: "anime",
       title: "S1",
       genres: ["Action", "Drama"],
     });

@@ -32,6 +32,11 @@ const catalog = [
     year: 2017,
   }),
   makeAnime({ name: "Cooking Show", description: "Not about shingeki" }),
+  makeAnime({
+    name: "Shingeki no Kyojin (manga)",
+    anilist_id: 53390,
+    media_type: "manga",
+  }),
 ];
 
 // The real client needs VITE_SUPABASE_ANON_KEY, which CI doesn't set.
@@ -42,8 +47,10 @@ vi.mock("../services/supabase/anime", async (importOriginal) => ({
 }));
 
 const searchAnimeFromAniList = vi.fn();
-vi.mock("../api/animeSearch", () => ({
-  searchAnimeFromAniList: (query: string) => searchAnimeFromAniList(query),
+vi.mock("../api/animeSearch", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../api/animeSearch")>()),
+  searchAnimeFromAniList: (query: string, mediaType: string) =>
+    searchAnimeFromAniList(query, mediaType),
 }));
 
 const Probe = ({
@@ -101,7 +108,7 @@ describe("useAnimeSearch", () => {
     });
 
     await waitFor(() => expect(read().remote).toEqual([5]));
-    expect(searchAnimeFromAniList).toHaveBeenCalledWith("kyojin");
+    expect(searchAnimeFromAniList).toHaveBeenCalledWith("kyojin", "anime");
     expect(read().local).toEqual(["Attack on Titan"]);
     expect(read().signInHint).toBe(false);
   });
@@ -117,7 +124,7 @@ describe("useAnimeSearch", () => {
     });
 
     await waitFor(() =>
-      expect(searchAnimeFromAniList).toHaveBeenCalledWith("kyojin")
+      expect(searchAnimeFromAniList).toHaveBeenCalledWith("kyojin", "anime")
     );
     await waitFor(() => expect(read().pending).toBe(true));
     expect(read().remote).toEqual([]);
@@ -131,5 +138,29 @@ describe("useAnimeSearch", () => {
     });
 
     await waitFor(() => expect(read().rateLimited).toBe(true));
+  });
+
+  it("searches only the manga half of the catalog on the manga site", async () => {
+    searchAnimeFromAniList.mockResolvedValue([
+      // Already imported as a manga: folds into local, not "from AniList".
+      makeMedia({ id: 53390, type: "MANGA" }),
+      makeMedia({ id: 77, type: "MANGA" }),
+    ]);
+    renderWithProviders(<Probe query="shingeki" />, {
+      auth: { user: testUser() },
+      mediaMode: "manga",
+    });
+
+    await waitFor(() => expect(read().remote).toEqual([77]));
+    expect(searchAnimeFromAniList).toHaveBeenCalledWith("shingeki", "manga");
+    // "Shingeki Notes" and "Cooking Show" match the text but are anime.
+    expect(read().local).toEqual(["Shingeki no Kyojin (manga)"]);
+  });
+
+  it("keeps manga out of the anime site's results", async () => {
+    renderWithProviders(<Probe query="kyojin" />);
+
+    await waitFor(() => expect(read().pending).toBe(false));
+    expect(read().local).toEqual([]);
   });
 });

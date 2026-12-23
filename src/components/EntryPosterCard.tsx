@@ -14,13 +14,17 @@ import { Link } from "react-router";
 import { Star } from "lucide-react";
 import {
   STATUS_ACCENT_TEXT,
-  STATUS_LABELS,
   STATUS_VERBS,
+  statusLabel,
 } from "../constants/animeStatus";
 import { getEntryTypeLabel, getEntryVerbPhrase } from "../constants/entryTypes";
 import { useAuth } from "../hooks/useAuth";
 import { cn } from "../styles/tokens";
-import { getEntryAnimeTitle, getEntryAuthorLabel } from "../utils/entryDisplay";
+import {
+  getEntryAnimeTitle,
+  getEntryAuthorLabel,
+  getEntryMediaType,
+} from "../utils/entryDisplay";
 import { formatRelativeTime } from "../utils/formatRelativeTime";
 import { EntryAuthorAvatar } from "./EntryAuthorAvatar";
 import {
@@ -45,10 +49,11 @@ export const EntryPosterCard = ({ entry }: EntryPosterCardProps) => {
 
   const title = getEntryAnimeTitle(entry);
   const status = entry.status_value;
+  const media = getEntryMediaType(entry);
   // Anything with text gets the quote treatment; the rest get the band.
   const hasQuote = !!entry.content;
   const verb = status
-    ? STATUS_VERBS[status][isYou ? "you" : "other"]
+    ? STATUS_VERBS[media][status][isYou ? "you" : "other"]
     : getEntryVerbPhrase(entry.entry_type);
 
   return (
@@ -140,7 +145,7 @@ export const EntryPosterCard = ({ entry }: EntryPosterCardProps) => {
                 )}
               >
                 <span className="size-1.5 rounded-full bg-current" />
-                {STATUS_LABELS[status]}
+                {statusLabel(status, media)}
               </span>
             ) : (
               <span className="text-rose-400">

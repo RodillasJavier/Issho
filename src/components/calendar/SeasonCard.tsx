@@ -8,7 +8,8 @@ import { CalendarStatusButton } from "./CalendarStatusButton";
 import { CalendarTitle } from "./CalendarTitle";
 import { anilistDisplayTitle } from "../../api/animeMapping";
 import { formatLabel } from "../../constants/animeFormat";
-import { episodesLabel, joinMeta } from "../../utils/anime";
+import { lengthLabel } from "../../constants/mediaCopy";
+import { animeDetailPath, joinMeta } from "../../utils/anime";
 import { nextEpisodeLabel } from "../../utils/calendar";
 import { cn } from "../../styles/tokens";
 import type { AniListCalendarMedia } from "../../services/anilistApi";
@@ -64,7 +65,7 @@ export const SeasonCard = ({
         <h3 className="min-w-0">
           <CalendarTitle
             title={title}
-            href={anime && `/anime/${anime.id}`}
+            href={anime && animeDetailPath(anime)}
             opening={opening}
             onOpen={onOpen}
             className="line-clamp-2 text-sm text-zinc-100 sm:text-base"
@@ -74,7 +75,7 @@ export const SeasonCard = ({
           <span>
             {joinMeta([
               formatLabel(media.format),
-              episodesLabel(media.episodes),
+              lengthLabel({ episode_count: media.episodes }, true),
             ])}
           </span>
           {media.averageScore != null && (

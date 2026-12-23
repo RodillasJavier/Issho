@@ -2,8 +2,8 @@
  * src/test/renderWithProviders.tsx
  *
  * Renders a component inside the same provider stack as main.tsx
- * (QueryClientProvider > AuthContext > Router), with the auth value injected
- * directly. AuthContextType is exported, so tests can supply a session without
+ * (QueryClientProvider > AuthContext > MediaModeContext > Router), with the
+ * auth value and the site (anime/manga) injected directly. AuthContextType is exported, so tests can supply a session without
  * standing up AuthProvider and its Supabase calls.
  */
 import type { ReactElement, ReactNode } from "react";
@@ -13,6 +13,8 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { vi } from "vitest";
 import type { User } from "@supabase/supabase-js";
 import { AuthContext, type AuthContextType } from "../context/AuthContext";
+import { MediaModeContext } from "../context/MediaModeContext";
+import type { MediaType } from "../types/database.types";
 
 /** A signed-in user, with only the fields components actually read. */
 export const testUser = (overrides: Partial<User> = {}): User =>
@@ -56,6 +58,8 @@ const LocationProbe = ({
 
 interface Options {
   auth?: Partial<AuthContextType>;
+  /** Which site the component renders in. Defaults to anime. */
+  mediaMode?: MediaType;
   /** Initial URL, and the pattern the element mounts at unless `path` is set. */
   route?: string;
   /** Route pattern to mount at, when the test needs to observe a redirect. */
@@ -68,8 +72,10 @@ interface Options {
  */
 export const renderWithProviders = (
   ui: ReactElement,
-  { auth = {}, route = "/", path }: Options = {}
+  { auth = {}, mediaMode = "anime", route = "/", path }: Options = {}
 ) => {
+  const setMediaMode = vi.fn();
+
   // Retries would turn a deliberate query failure into a timeout.
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -80,15 +86,19 @@ export const renderWithProviders = (
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
       <AuthContext.Provider value={testAuth(auth)}>
-        <MemoryRouter initialEntries={[route]}>
-          <LocationProbe
-            onChange={(pathname, search) => {
-              location.pathname = pathname;
-              location.search = search;
-            }}
-          />
-          {children}
-        </MemoryRouter>
+        <MediaModeContext.Provider
+          value={{ mode: mediaMode, setMode: setMediaMode }}
+        >
+          <MemoryRouter initialEntries={[route]}>
+            <LocationProbe
+              onChange={(pathname, search) => {
+                location.pathname = pathname;
+                location.search = search;
+              }}
+            />
+            {children}
+          </MemoryRouter>
+        </MediaModeContext.Provider>
       </AuthContext.Provider>
     </QueryClientProvider>
   );
@@ -102,5 +112,10 @@ export const renderWithProviders = (
     ui
   );
 
-  return { ...render(element, { wrapper }), location, queryClient };
+  return {
+    ...render(element, { wrapper }),
+    location,
+    queryClient,
+    setMediaMode,
+  };
 };

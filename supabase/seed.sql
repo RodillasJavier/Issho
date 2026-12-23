@@ -1,8 +1,8 @@
 -- supabase/seed.sql
 --
 -- Fixtures for the local stack: accounts the E2E suite can actually sign into,
--- plus enough anime and activity to exercise the feed, the friend gate and
--- series-level tracking.
+-- plus enough anime, manga and activity to exercise the feed, the friend gate,
+-- series-level tracking and the anime/manga site switch.
 --
 -- Runs on every `supabase db reset`, so it must be deterministic — the tests
 -- assert on these exact usernames and titles.
@@ -105,6 +105,20 @@ insert into public.anime (
   ('bbbbbbbb-0000-0000-0000-000000000001',
    'Standalone Film', 'A film that stands alone.', 'https://example.test/film.jpg',
    2020, 'MOVIE', 201, null, null, 1, 'Drama', 'Finished Airing');
+
+-- The manga site's half of the same table: flat (no franchise_key), counted in
+-- chapters and volumes. The second is Korean, which is all that makes it a
+-- manhwa — AniList files both under MANGA.
+insert into public.anime (
+  id, name, description, cover_image_url, year, format, media_type,
+  anilist_id, chapter_count, volume_count, country_of_origin, genres, status
+) values
+  ('dddddddd-0000-0000-0000-000000000001',
+   'Test Manga', 'A manga to read.', 'https://example.test/manga.jpg',
+   1998, 'MANGA', 'manga', 301, 327, 37, 'JP', 'Action, Drama', 'On Hiatus'),
+  ('dddddddd-0000-0000-0000-000000000002',
+   'Test Manhwa', 'A manhwa to read.', 'https://example.test/manhwa.jpg',
+   2018, 'MANGA', 'manga', 302, 200, null, 'KR', 'Action', 'Finished');
 -- #endregion Catalogue
 
 -- #region Activity
@@ -119,12 +133,20 @@ values
   ('ccccccc1-0000-0000-0000-000000000002',
    'bbbbbbbb-0000-0000-0000-000000000001', 'review',
    '33333333-3333-3333-3333-333333333333',
-   'Carol on the standalone film. Alice must never see this.', 60);
+   'Carol on the standalone film. Alice must never see this.', 60),
+  -- Bob again, on the manga site: Alice sees it there and only there.
+  ('ccccccc1-0000-0000-0000-000000000003',
+   'dddddddd-0000-0000-0000-000000000001', 'review',
+   '22222222-2222-2222-2222-222222222222',
+   'Bob is reading the test manga.', 90);
 
 insert into public.user_anime_entries (user_id, anime_id, status, score)
-values (
-  '22222222-2222-2222-2222-222222222222',
-  'aaaaaaaa-0000-0000-0000-000000000001',
-  'completed', 80
-);
+values
+  ('22222222-2222-2222-2222-222222222222',
+   'aaaaaaaa-0000-0000-0000-000000000001',
+   'completed', 80),
+  -- Stored as `watching`: the manga site words that status "Reading".
+  ('22222222-2222-2222-2222-222222222222',
+   'dddddddd-0000-0000-0000-000000000001',
+   'watching', 90);
 -- #endregion Activity

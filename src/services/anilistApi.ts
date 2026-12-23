@@ -36,6 +36,16 @@ export type MediaRelationType =
   | "COMPILATION"
   | "CONTAINS";
 
+/** AniList's own media type — distinct from Issho's lower-case MediaType. */
+export type AniListMediaType = "ANIME" | "MANGA";
+
+/**
+ * What the manga site searches for. NOVEL (light novels) is the third print
+ * format and is deliberately left out; manhwa and manhua are MANGA with a
+ * different country of origin, so they come along.
+ */
+export const MANGA_FORMATS = ["MANGA", "ONE_SHOT"] as const;
+
 export interface AniListRelationNode {
   id: number;
   idMal: number | null;
@@ -64,6 +74,9 @@ export interface AniListMedia {
   };
   bannerImage: string | null;
   episodes: number | null;
+  chapters: number | null;
+  volumes: number | null;
+  countryOfOrigin: string | null;
   genres: string[];
   status: string | null;
   seasonYear: number | null;
@@ -150,6 +163,9 @@ fragment Core on Media {
   coverImage { extraLarge large }
   bannerImage
   episodes
+  chapters
+  volumes
+  countryOfOrigin
   genres
   status
   seasonYear
@@ -165,7 +181,7 @@ fragment Core on Media {
 }`;
 
 const BY_ID_QUERY = `
-query ById($id: Int) { Media(id: $id, type: ANIME) { ...Core } }
+query ById($id: Int, $type: MediaType) { Media(id: $id, type: $type) { ...Core } }
 ${CORE_FRAGMENT}`;
 
 const BY_MAL_QUERY = `
@@ -173,9 +189,9 @@ query ByMal($malId: Int) { Media(idMal: $malId, type: ANIME) { ...Core } }
 ${CORE_FRAGMENT}`;
 
 const SEARCH_QUERY = `
-query Search($search: String, $perPage: Int) {
+query Search($search: String, $perPage: Int, $type: MediaType, $formats: [MediaFormat]) {
   Page(page: 1, perPage: $perPage) {
-    media(search: $search, type: ANIME, isAdult: false, sort: SEARCH_MATCH) {
+    media(search: $search, type: $type, format_in: $formats, isAdult: false, sort: SEARCH_MATCH) {
       ...Core
     }
   }
@@ -360,37 +376,61 @@ const fetchPages = async <T>(
 // #region API Functions
 
 /**
- * Search for anime by query string (adult content excluded)
+ * Search one media type by query string (adult content excluded). A manga
+ * search is narrowed to MANGA_FORMATS; an anime search takes every format.
  *
  * @param query - Search term
+ * @param type - Which AniList media type to search
  * @param perPage - Results to return (default 10)
  * @returns Promise resolving to matching media
  */
-export const searchAnime = async (
+export const searchMedia = async (
   query: string,
+  type: AniListMediaType,
   perPage: number = 10
 ): Promise<AniListMedia[]> => {
   const data = await anilist<{ Page: { media: AniListMedia[] } }>(
     SEARCH_QUERY,
-    { search: query, perPage }
+    {
+      search: query,
+      perPage,
+      type,
+      // Omitted (not null) for anime, so the argument isn't sent at all
+      formats: type === "MANGA" ? MANGA_FORMATS : undefined,
+    }
   );
   return data.Page.media;
 };
 
 /**
- * Get anime details by AniList ID
+ * Get a media entry by AniList ID, whichever type it is. Anime and manga share
+ * one id space, so the id alone identifies it; the caller reads `type` off the
+ * result.
+ *
+ * @param anilistId - AniList media ID
+ * @param type - Pin the lookup to one type (a mismatch then comes back null)
+ * @returns Promise resolving to the media, or null if not found
+ */
+export const getMediaById = async (
+  anilistId: number,
+  type?: AniListMediaType
+): Promise<AniListMedia | null> => {
+  const data = await anilist<{ Media: AniListMedia | null }>(BY_ID_QUERY, {
+    id: anilistId,
+    type,
+  });
+  return data.Media;
+};
+
+/**
+ * Get anime details by AniList ID. Pinned to ANIME: the franchise walk follows
+ * relation edges by id and must never land on a manga.
  *
  * @param anilistId - AniList media ID
  * @returns Promise resolving to the media, or null if not found
  */
-export const getAnimeById = async (
-  anilistId: number
-): Promise<AniListMedia | null> => {
-  const data = await anilist<{ Media: AniListMedia | null }>(BY_ID_QUERY, {
-    id: anilistId,
-  });
-  return data.Media;
-};
+export const getAnimeById = (anilistId: number): Promise<AniListMedia | null> =>
+  getMediaById(anilistId, "ANIME");
 
 /**
  * Get anime details by MyAnimeList ID (for migrating legacy rows)

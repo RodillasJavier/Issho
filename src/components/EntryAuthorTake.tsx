@@ -17,7 +17,7 @@ import { cn, surface, text } from "../styles/tokens";
 import { ScoreText } from "./ScoreText";
 import { WatchStatusBadge } from "./WatchStatusBadge";
 import { Skeleton } from "./ui/Skeleton";
-import type { AnimeStatus } from "../types/database.types";
+import type { AnimeStatus, MediaType } from "../types/database.types";
 
 // #region Types
 export interface SeriesProgress {
@@ -55,6 +55,8 @@ interface EntryAuthorTakeProps {
   series?: SeriesProgress;
   /** Footer, under a divider — the reactions. */
   children?: ReactNode;
+  /** The title's medium, for the status wording. */
+  media: MediaType;
 }
 // #endregion Types
 
@@ -69,6 +71,7 @@ export const EntryAuthorTake = ({
   frozenNote,
   series,
   children,
+  media,
 }: EntryAuthorTakeProps) => (
   <section className={cn(surface.card, "p-5")}>
     <h2 className={text.label}>{heading}</h2>
@@ -84,7 +87,7 @@ export const EntryAuthorTake = ({
         {pending ? (
           <Skeleton className="h-6 w-20" />
         ) : status ? (
-          <WatchStatusBadge status={status} size="md" />
+          <WatchStatusBadge status={status} media={media} size="md" />
         ) : (
           <span className="font-mono text-content-faint">—</span>
         )}
@@ -132,7 +135,11 @@ export const EntryAuthorTake = ({
                   </span>
                 ) : null}
                 {series.row.status ? (
-                  <WatchStatusBadge status={series.row.status} size="md" />
+                  <WatchStatusBadge
+                    status={series.row.status}
+                    media="anime"
+                    size="md"
+                  />
                 ) : (
                   <span className="text-xs text-content-subtle">
                     Not tracked

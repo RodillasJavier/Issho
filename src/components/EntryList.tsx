@@ -31,6 +31,8 @@ import {
 import { useAuth } from "../hooks/useAuth";
 import { useUrlPage } from "../hooks/useUrlPage";
 import { useFeedView } from "../hooks/useFeedView";
+import { useMediaMode } from "../hooks/useMediaMode";
+import { entriesForMedia } from "../utils/entryDisplay";
 import { getFriendIds } from "../services/supabase/friendships";
 import { getProfileById, profileQueryKey } from "../services/supabase/profiles";
 import {
@@ -81,6 +83,7 @@ export const EmptyFeedState = ({
 export const EntryList = ({ filter }: EntryListProps) => {
   const { user } = useAuth();
   const [view, setView] = useFeedView();
+  const { mode } = useMediaMode();
 
   const { data: profile } = useQuery({
     queryKey: profileQueryKey(user?.id),
@@ -89,7 +92,7 @@ export const EntryList = ({ filter }: EntryListProps) => {
   });
 
   const {
-    data: allEntries,
+    data: fetchedEntries,
     error,
     isLoading,
   } = useQuery({
@@ -97,6 +100,12 @@ export const EntryList = ({ filter }: EntryListProps) => {
     queryFn: fetchEntriesWithCounts,
     enabled: !!user,
   });
+  // The fetch spans both sites; the feed, its filters and the sidebar stat
+  // all count this site's entries only.
+  const allEntries = useMemo(
+    () => fetchedEntries && entriesForMedia(fetchedEntries, mode),
+    [fetchedEntries, mode]
+  );
 
   const { data: friendIds, isLoading: isFriendIdsLoading } = useQuery({
     queryKey: ["friendIds", user?.id],

@@ -53,7 +53,7 @@ alter table public.entries
 -- changed in place, so they are dropped and recreated. Bodies are otherwise
 -- unchanged.
 drop function public.get_entries_with_counts();
-drop function public.get_public_feed(integer);
+drop function public.get_public_feed(integer, public.media_type);
 drop function public.get_public_entry(uuid);
 
 -- Deliberately NOT security definer: it inherits the `entries` SELECT policy.
@@ -94,7 +94,10 @@ $$;
 
 -- The logged-out RPCs. Their return types structurally OMIT user_id, so an
 -- author's identity never leaves the database.
-create function public.get_public_feed(limit_count integer default 30)
+create function public.get_public_feed(
+  limit_count integer default 30,
+  media_filter public.media_type default null
+)
 returns table (
   id uuid, anime_id uuid, entry_type text, content text, created_at timestamptz,
   score_value integer, status_value text, franchise_key bigint,
@@ -112,6 +115,7 @@ as $$
     coalesce(v.dislikes_count, 0) as dislikes_count,
     coalesce(c.comment_count, 0) as comment_count
   from entries e
+  join anime a on a.id = e.anime_id
   left join lateral (
     select
       sum(case when vt.vote = 1 then 1 else 0 end) as likes_count,
@@ -124,6 +128,7 @@ as $$
     from comments cm
     where cm.entry_id = e.id
   ) c on true
+  where media_filter is null or a.media_type = media_filter
   order by e.created_at desc
   limit least(greatest(limit_count, 1), 200);
 $$;
@@ -163,8 +168,10 @@ $$;
 
 -- anon only: dropping the functions dropped these too, and Supabase's default
 -- privileges hand EXECUTE straight back to `authenticated` on recreate.
-revoke all on function public.get_public_feed(integer) from public, authenticated;
+revoke all on function public.get_public_feed(integer, public.media_type)
+  from public, authenticated;
 revoke all on function public.get_public_entry(uuid) from public, authenticated;
-grant execute on function public.get_public_feed(integer) to anon;
+grant execute on function public.get_public_feed(integer, public.media_type)
+  to anon;
 grant execute on function public.get_public_entry(uuid) to anon;
 -- #endregion Feed RPCs

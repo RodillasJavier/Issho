@@ -6,7 +6,9 @@
  * with an active state rather than plain figures. Avg Rating is a readout,
  * not a filter, and is styled apart to say so.
  */
+import { statusLabel } from "../constants/animeStatus";
 import type { AnimeListFilter } from "../constants/animeStatus";
+import type { MediaType } from "../types/database.types";
 import { ScoreText } from "./ScoreText";
 
 // #region Types
@@ -22,6 +24,8 @@ interface AnimeListStatsProps {
   };
   activeFilter: AnimeListFilter;
   onFilterChange: (filter: AnimeListFilter) => void;
+  /** Which site's wording the tiles use ("Watching" vs "Reading"). */
+  media: MediaType;
 }
 // #endregion Types
 
@@ -30,6 +34,7 @@ export const AnimeListStats = ({
   stats,
   activeFilter,
   onFilterChange,
+  media,
 }: AnimeListStatsProps) => {
   const tiles: {
     filter: AnimeListFilter;
@@ -47,28 +52,28 @@ export const AnimeListStats = ({
     },
     {
       filter: "watching",
-      label: "Watching",
+      label: statusLabel("watching", media),
       value: stats.watching,
       valueClass: "text-blue-400",
       activeClass: "border-blue-500 bg-blue-500/15",
     },
     {
       filter: "completed",
-      label: "Completed",
+      label: statusLabel("completed", media),
       value: stats.completed,
       valueClass: "text-green-400",
       activeClass: "border-green-500 bg-green-500/15",
     },
     {
       filter: "not_started",
-      label: "To Watch",
+      label: statusLabel("not_started", media),
       value: stats.notStarted,
       valueClass: "text-yellow-400",
       activeClass: "border-yellow-500 bg-yellow-500/15",
     },
     {
       filter: "dropped",
-      label: "Dropped",
+      label: statusLabel("dropped", media),
       value: stats.dropped,
       valueClass: "text-red-400",
       activeClass: "border-red-500 bg-red-500/15",

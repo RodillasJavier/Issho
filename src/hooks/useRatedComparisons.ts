@@ -2,7 +2,8 @@
  * src/hooks/useRatedComparisons.ts
  *
  * Everything the signed-in user has scored that "Help me rate" can compare a
- * target against, built from the same cards as their profile.
+ * target against, built from the same cards as their profile. Only titles of
+ * the target's own medium: a manga is weighed against manga.
  */
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "./useAuth";
@@ -34,7 +35,7 @@ export const useRatedComparisons = (
     orphanFranchises,
     orphansLoading,
     seriesCards,
-  } = useProfileListCards(user?.id, {
+  } = useProfileListCards(user?.id, rateTarget?.media ?? "anime", {
     enabled,
     staleTime: USER_LIST_STALE_TIME,
   });

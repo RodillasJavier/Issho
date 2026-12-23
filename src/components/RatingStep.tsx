@@ -15,6 +15,7 @@ import {
   HELP_ME_RATE_COPY,
   HELP_ME_RATE_TEXT_BUTTON,
 } from "../constants/listEntry";
+import { MEDIA_COPY } from "../constants/mediaCopy";
 import { canHelpRate } from "../utils/helpMeRate";
 import type { RatedComparison, RateTarget } from "../utils/helpMeRate";
 import { HelpMeRate } from "./HelpMeRate";
@@ -152,7 +153,9 @@ export const RatingStep = ({
 
       {showHint && (
         <p id={hintId} className="mt-2 text-xs leading-normal text-zinc-400">
-          {HELP_ME_RATE_COPY.disabledHint}
+          {HELP_ME_RATE_COPY.disabledHint(
+            MEDIA_COPY[rateTarget?.media ?? "anime"].noun
+          )}
         </p>
       )}
 

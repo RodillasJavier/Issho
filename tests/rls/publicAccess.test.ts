@@ -130,6 +130,158 @@ describe("get_public_feed", () => {
   });
 });
 
+describe("get_public_feed — media filter", () => {
+  // The manga site's logged-out feed. The filter has to live in SQL because
+  // the feed is capped: split in the browser, a run of anime posts would
+  // push every manga post past the cap and leave the manga site empty.
+  let mangaEntryId: string;
+
+  beforeAll(async () => {
+    const [manga] = await db.asService<{ id: string }>(
+      `insert into anime (name, description, cover_image_url, anilist_id, format, year, media_type, chapter_count)
+       values ('A Manga', 'desc', 'manga.jpg', 30002, 'MANGA', 1998, 'manga', 327)
+       returning id`
+    );
+    [{ id: mangaEntryId }] = await db.asService<{ id: string }>(
+      `insert into entries (anime_id, entry_type, user_id, content, created_at)
+       values ($1, 'review', $2, 'a manga review', now() - interval '1 day')
+       returning id`,
+      [manga.id, author]
+    );
+  });
+
+  afterAll(async () => {
+    // Later describes count on this file's original handful of fixtures.
+    await db.asService(`delete from entries where id = $1`, [mangaEntryId]);
+    await db.asService(`delete from anime where anilist_id = 30002`);
+  });
+
+  it("returns only the requested site's posts", async () => {
+    const ids = async (sql: string) =>
+      (await db.as<{ id: string }>("anon", sql)).map((row) => row.id);
+
+    expect(await ids(`select id from get_public_feed(30, 'manga')`)).toEqual([
+      mangaEntryId,
+    ]);
+    expect(await ids(`select id from get_public_feed(30, 'anime')`)).toEqual([
+      entryId,
+    ]);
+  });
+
+  it("returns both sites when no filter is given, as it always did", async () => {
+    // The frontend deployed before this migration calls it with no arguments.
+    const rows = await db.as<{ id: string }>(
+      "anon",
+      `select id from get_public_feed()`
+    );
+    expect(rows.map((row) => row.id).sort()).toEqual(
+      [entryId, mangaEntryId].sort()
+    );
+  });
+
+  it("filters before the cap, so newer anime posts can't crowd manga out", async () => {
+    const [anime] = await db.asService<{ id: string }>(
+      `select id from anime where anilist_id = 1`
+    );
+    // 220 anime posts, every one newer than the manga post and more than the
+    // 200-row ceiling. A filter applied after the limit returns nothing here.
+    await db.asService(
+      `insert into entries (anime_id, entry_type, user_id, content)
+       select $1, 'review', $2, 'bulk ' || g from generate_series(1, 220) g`,
+      [anime.id, author]
+    );
+
+    try {
+      const rows = await db.as<{ id: string }>(
+        "anon",
+        `select id from get_public_feed(5, 'manga')`
+      );
+      expect(rows.map((row) => row.id)).toEqual([mangaEntryId]);
+
+      // And the anime side is still clamped, filter or not.
+      expect(
+        await db.as("anon", `select id from get_public_feed(10000, 'anime')`)
+      ).toHaveLength(200);
+    } finally {
+      await db.asService(`delete from entries where content like 'bulk %'`);
+    }
+  });
+
+  it("rejects a site that doesn't exist rather than returning everything", async () => {
+    const error = await db.expectRejected(
+      "anon",
+      `select id from get_public_feed(30, 'novel')`
+    );
+    expect(error.code).toBe("22P02"); // invalid_text_representation
+  });
+
+  it("is still not callable by a signed-in user, filter or not", async () => {
+    // Replacing the function drops its grants; without the fresh revoke the
+    // default PUBLIC execute would hand members the whole site de-identified.
+    const error = await db.expectRejected(
+      { id: author },
+      `select id from get_public_feed(30, 'manga')`
+    );
+    expect(error.code).toBe("42501");
+  });
+
+  it("leaves no older overload behind with its own grants", async () => {
+    const rows = await db.asService<{
+      args: string;
+      security_definer: boolean;
+    }>(
+      `select pg_get_function_identity_arguments(oid) as args,
+              prosecdef as security_definer
+       from pg_proc where proname = 'get_public_feed'`
+    );
+    expect(rows).toEqual([
+      {
+        args: "limit_count integer, media_filter media_type",
+        security_definer: true,
+      },
+    ]);
+  });
+
+  it("grants execute to anon alone", async () => {
+    const [row] = await db.asService<{
+      anon: boolean;
+      authenticated: boolean;
+      public: boolean;
+    }>(
+      `select
+         has_function_privilege('anon', p.oid, 'execute') as anon,
+         has_function_privilege('authenticated', p.oid, 'execute') as authenticated,
+         exists (
+           select 1 from aclexplode(p.proacl) acl where acl.grantee = 0
+         ) as public
+       from pg_proc p where p.proname = 'get_public_feed'`
+    );
+    expect(row).toEqual({ anon: true, authenticated: false, public: false });
+  });
+
+  it("still has no author column for a manga post", async () => {
+    const error = await db.expectRejected(
+      "anon",
+      `select user_id from get_public_feed(30, 'manga')`
+    );
+    expect(error.code).toBe("42703"); // undefined_column
+  });
+});
+
+describe("anime.media_type", () => {
+  it("defaults to anime, so rows written before the column stay anime", async () => {
+    const rows = await db.asService<{ media_type: string }>(
+      `select distinct media_type from anime where anilist_id in (1, 2)`
+    );
+    expect(rows).toEqual([{ media_type: "anime" }]);
+  });
+
+  it("accepts only the two sites", async () => {
+    const error = await db.expectRejected("anon", `select 'novel'::media_type`);
+    expect(error.code).toBe("22P02");
+  });
+});
+
 describe("get_public_entry", () => {
   it("is callable by anon and not by a member", async () => {
     expect(

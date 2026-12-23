@@ -21,6 +21,7 @@ import {
   HELP_ME_RATE_COPY,
   HELP_ME_RATE_TEXT_BUTTON,
 } from "../constants/listEntry";
+import { MEDIA_COPY } from "../constants/mediaCopy";
 import {
   INITIAL_HELP_ME_RATE_STATE,
   MAX_COMPARISONS,
@@ -187,6 +188,7 @@ export const HelpMeRate = ({
           <Result
             suggestion={suggestion}
             answered={state.answered}
+            noun={MEDIA_COPY[rateTarget.media].noun}
             headingRef={headingRef}
             onAccept={onAccept}
             onStartOver={handleStartOver}
@@ -258,6 +260,7 @@ const ComparisonCard = ({
 const Result = ({
   suggestion: { scores, rough },
   answered,
+  noun,
   headingRef,
   onAccept,
   onStartOver,
@@ -265,6 +268,8 @@ const Result = ({
 }: {
   suggestion: RatingSuggestion;
   answered: AnsweredComparison[];
+  /** What the site tracks: "anime" or "manga". */
+  noun: string;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
   onAccept: (rating: number) => void;
   onStartOver: () => void;
@@ -343,7 +348,7 @@ const Result = ({
           ) : (
             <>Based on {count}</>
           )}{" "}
-          with anime you've already rated. You can still change it before you
+          with {noun} you've already rated. You can still change it before you
           save.
         </p>
       </div>

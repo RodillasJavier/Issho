@@ -2,8 +2,9 @@
  * src/hooks/useAnimeSearch.ts
  *
  * The catalog search behind both the navbar dropdown and /search: instant
- * in-memory matches over the local `["anime"]` list, grouped by franchise,
- * plus debounced AniList results for titles Issho doesn't have yet.
+ * in-memory matches over the local catalog, grouped by franchise, plus
+ * debounced AniList results for titles Issho doesn't have yet. It searches
+ * one site at a time: the current media mode narrows both halves.
  *
  * AniList is a third-party API this app calls straight from the browser, so
  * it's only ever queried for signed-in visitors, on the settled (debounced)
@@ -14,7 +15,12 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAnimeCatalog } from "./useAnimeCatalog";
 import { useAuth } from "./useAuth";
-import { searchAnimeFromAniList } from "../api/animeSearch";
+import { useMediaMode } from "./useMediaMode";
+import { ofMediaType } from "../services/supabase/anime";
+import {
+  anilistSearchQueryKey,
+  searchAnimeFromAniList,
+} from "../api/animeSearch";
 import { anilistRetryOptions, isRateLimited } from "../api/anilistRetry";
 import type { AniListMedia } from "../services/anilistApi";
 import { groupAnimeByFranchise, type FranchiseGroup } from "../utils/franchise";
@@ -87,6 +93,7 @@ export function useAnimeSearch({
   enabled = true,
 }: UseAnimeSearchOptions) {
   const { user, initializing } = useAuth();
+  const { mode } = useMediaMode();
 
   const trimmedQuery = query.trim();
   const isSearching = trimmedQuery.length > 0;
@@ -97,12 +104,17 @@ export function useAnimeSearch({
 
   const catalog = useAnimeCatalog(enabled);
   // The navbar's search stays mounted on every page; while it's closed, skip
-  // indexing the (possibly cached) catalog altogether.
-  const data = enabled ? catalog.data : undefined;
+  // indexing the (possibly cached) catalog altogether. Everything below sees
+  // only the current site's rows.
+  const data = useMemo(
+    () =>
+      enabled && catalog.data ? ofMediaType(catalog.data, mode) : undefined,
+    [enabled, catalog.data, mode]
+  );
 
   const remote = useQuery<AniListMedia[], Error>({
-    queryKey: ["anilistSearch", remoteQuery],
-    queryFn: () => searchAnimeFromAniList(remoteQuery),
+    queryKey: anilistSearchQueryKey(remoteQuery, mode),
+    queryFn: () => searchAnimeFromAniList(remoteQuery, mode),
     enabled: enabled && wantsRemote,
     staleTime: 5 * 60 * 1000,
     ...anilistRetryOptions,

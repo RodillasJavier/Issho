@@ -12,8 +12,9 @@
  * whole franchise.
  */
 import { Link } from "react-router";
-import { STATUS_BADGE_STYLES, STATUS_LABELS } from "../constants/animeStatus";
+import { STATUS_BADGE_STYLES, statusLabel } from "../constants/animeStatus";
 import type { Anime, AnimeStatus } from "../types/database.types";
+import { animeDetailPath } from "../utils/anime";
 
 interface SeasonsListProps {
   members: Anime[];
@@ -126,7 +127,7 @@ export const SeasonsList = ({
                       >
                         <StatusIcon aria-hidden className="size-3" />
                         <span className="sr-only">
-                          {STATUS_LABELS[status!]}
+                          {statusLabel(status!, "anime")}
                         </span>
                       </span>
                     )}
@@ -180,7 +181,7 @@ export const SeasonsList = ({
           return (
             <Link
               key={member.id}
-              to={`/anime/${member.id}`}
+              to={animeDetailPath(member)}
               className={`${base} border-zinc-800 bg-zinc-900/50 transition-colors hover:border-zinc-700 hover:bg-zinc-800/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400`}
             >
               {inner}

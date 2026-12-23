@@ -5,7 +5,7 @@
  * mobile sheet): titles, meta lines, match highlighting, and the "Buzzing in
  * your circle" ranking. Kept free of React so they're unit-testable.
  */
-import { episodesLabel, joinMeta } from "./anime";
+import { joinMeta, titleMeta } from "./anime";
 import { formatRelativeTime } from "./formatRelativeTime";
 import {
   groupHref,
@@ -13,8 +13,11 @@ import {
   yearRangeLabel,
   type FranchiseGroup,
 } from "./franchise";
-import { anilistDisplayTitle } from "../api/animeMapping";
-import { formatLabel } from "../constants/animeFormat";
+import {
+  anilistDisplayTitle,
+  mapAniListToAnime,
+  mediaTypeOf,
+} from "../api/animeMapping";
 import type { AniListMedia } from "../services/anilistApi";
 import type { Anime, AnimeStatus, Entry } from "../types/database.types";
 
@@ -91,11 +94,7 @@ export const localSuggestion = (
           `${group.members.length} entries`,
           yearRangeLabel(years),
         ])
-      : joinMeta([
-          formatLabel(lead.format),
-          lead.year,
-          episodesLabel(lead.episode_count),
-        ]),
+      : titleMeta(lead),
     coverUrl: lead.cover_image_url,
     status,
   };
@@ -106,7 +105,8 @@ export const remoteSuggestionId = (anilistId: number): string =>
   `remote-${anilistId}`;
 
 export const remoteSuggestion = (media: AniListMedia): RemoteSuggestion => {
-  const title = anilistDisplayTitle(media) ?? "Unknown anime";
+  const mediaType = mediaTypeOf(media);
+  const title = anilistDisplayTitle(media) ?? `Unknown ${mediaType}`;
   const altTitle =
     media.title.romaji && media.title.romaji !== title
       ? media.title.romaji
@@ -116,12 +116,7 @@ export const remoteSuggestion = (media: AniListMedia): RemoteSuggestion => {
     id: remoteSuggestionId(media.id),
     media,
     title,
-    meta: joinMeta([
-      formatLabel(media.format),
-      media.seasonYear ?? media.startDate.year,
-      episodesLabel(media.episodes),
-      altTitle,
-    ]),
+    meta: joinMeta([titleMeta(mapAniListToAnime(media)), altTitle]),
     coverUrl: media.coverImage.large,
   };
 };

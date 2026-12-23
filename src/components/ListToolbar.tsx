@@ -10,6 +10,8 @@
 import { ArrowUpDown, Search, X } from "lucide-react";
 import { SORT_OPTIONS } from "../constants/listSort";
 import type { SortKey } from "../constants/listSort";
+import { useMediaMode } from "../hooks/useMediaMode";
+import { MEDIA_COPY } from "../constants/mediaCopy";
 import { Pagination } from "./ui/Pagination";
 import { SelectMenu } from "./ui/SelectMenu";
 
@@ -44,6 +46,7 @@ export const ListToolbar = ({
   onPrevPage,
   onNextPage,
 }: ListToolbarProps) => {
+  const { noun } = MEDIA_COPY[useMediaMode().mode];
   // #endregion Component Logic
 
   // #region Render
@@ -60,7 +63,7 @@ export const ListToolbar = ({
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
           placeholder="Search this list by title..."
-          aria-label="Search anime in this list"
+          aria-label={`Search ${noun} in this list`}
           className="h-9 w-full rounded-lg border border-zinc-800 bg-zinc-950 pr-9 pl-9 text-sm text-zinc-100 outline-none transition-colors placeholder:text-zinc-600 hover:border-zinc-700 focus:border-rose-400/60 [&::-webkit-search-cancel-button]:appearance-none"
         />
         {query && (

@@ -13,7 +13,7 @@ import { useListStatusMutations } from "../../hooks/useListStatusMutations";
 import { StatusPickerDropdown } from "../StatusPickerDropdown";
 import { Skeleton } from "../ui/Skeleton";
 import { titleStatusWrites } from "../../api/watchlist";
-import { STATUS_COLORS, STATUS_LABELS } from "../../constants/animeStatus";
+import { STATUS_COLORS, statusLabel } from "../../constants/animeStatus";
 import { LIST_STATUS_BUTTON_BASE_CLASSNAME } from "../../constants/listEntry";
 import { cn } from "../../styles/tokens";
 import type { CalendarMatches } from "../../hooks/useCalendarMatches";
@@ -47,7 +47,7 @@ export const CalendarStatusButton = ({
   if (matches.failed) return null;
   if (!matches.isLoaded) return <Skeleton className="h-9 w-full" />;
 
-  const label = entry ? STATUS_LABELS[entry.status] : "+ Add";
+  const label = entry ? statusLabel(entry.status, "anime") : "+ Add";
 
   return (
     <div className="relative w-full" ref={containerRef}>
@@ -92,6 +92,7 @@ export const CalendarStatusButton = ({
         >
           <StatusPickerDropdown
             currentStatus={entry?.status}
+            media="anime"
             onSelect={(status) => {
               setOpen(false);
               handleStatusSelect(status);

@@ -7,6 +7,11 @@
 
 export type EntryType = "review" | "rating" | "status_update";
 export type AnimeStatus = "not_started" | "watching" | "completed" | "dropped";
+/**
+ * Which of Issho's two sites a row belongs to. Manga shares the `anime` table
+ * (see the media_type migration), so this is what keeps the two apart.
+ */
+export type MediaType = "anime" | "manga";
 
 export interface Anime {
   id: string;
@@ -24,11 +29,15 @@ export interface Anime {
   mal_url: string | null;
   anilist_id: number | null; // AniList media ID (external key going forward)
   mal_id: number | null; // MyAnimeList ID, preserved from external_id
-  format: string | null; // AniList MediaFormat: TV, TV_SHORT, MOVIE, SPECIAL, OVA, ONA, MUSIC
+  format: string | null; // AniList MediaFormat: TV, MOVIE, OVA, ... or MANGA, ONE_SHOT
   anilist_url: string | null;
   franchise_key: number | null; // AniList ID of the franchise's backbone root
   franchise_title: string | null; // Denormalized root title for grouped display
   banner_image_url: string | null; // Wide AniList banner art (null for many titles)
+  media_type: MediaType; // "manga" rows are flat: no franchise_key, no episodes
+  chapter_count: number | null; // Manga only; null while still publishing
+  volume_count: number | null; // Manga only; null while still publishing
+  country_of_origin: string | null; // ISO alpha-2 from AniList: JP, KR, CN, ...
 }
 
 export interface AnimeInsert {
@@ -49,6 +58,10 @@ export interface AnimeInsert {
   franchise_key?: number | null;
   franchise_title?: string | null;
   banner_image_url?: string | null;
+  media_type?: MediaType;
+  chapter_count?: number | null;
+  volume_count?: number | null;
+  country_of_origin?: string | null;
 }
 
 /**

@@ -491,11 +491,22 @@ describe("toRateTarget", () => {
     makeAnime({ franchise_key: 10, genres: "Drama, Mystery" }),
   ];
 
+  it("takes its medium from the title, and a series is always anime", () => {
+    const manga = makeAnime({ media_type: "manga", franchise_key: null });
+    expect(
+      toRateTarget({ kind: "anime", anime_id: manga.id }, "M", [manga]).media
+    ).toBe("manga");
+    expect(
+      toRateTarget({ kind: "franchise", franchise_key: 10 }, "S", [manga]).media
+    ).toBe("anime");
+  });
+
   it("gives a season its own series' key", () => {
     const target = { kind: "anime", anime_id: seasons[0].id } as const;
     expect(toRateTarget(target, "S1", [seasons[0]])).toEqual({
       target,
       franchiseKey: 10,
+      media: "anime",
       title: "S1",
       genres: ["Action", "Drama"],
     });

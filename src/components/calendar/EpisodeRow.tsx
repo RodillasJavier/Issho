@@ -9,6 +9,7 @@ import { CalendarStatusButton } from "./CalendarStatusButton";
 import { CalendarTitle } from "./CalendarTitle";
 import { anilistDisplayTitle } from "../../api/animeMapping";
 import { formatLabel } from "../../constants/animeFormat";
+import { animeDetailPath } from "../../utils/anime";
 import {
   clockTime,
   countdownLabel,
@@ -81,7 +82,7 @@ export const EpisodeRow = ({
       <h3 className="col-span-2 col-start-2 row-start-2 min-w-0 sm:col-span-1 sm:col-start-3 sm:row-start-1 sm:self-end">
         <CalendarTitle
           title={title}
-          href={anime && `/anime/${anime.id}`}
+          href={anime && animeDetailPath(anime)}
           opening={opening}
           onOpen={onOpen}
           className={cn(

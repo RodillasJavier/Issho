@@ -1,10 +1,13 @@
 /**
  * src/api/animeImport.ts
  *
- * Functions for importing anime from the AniList API to the database
+ * Functions for importing anime and manga from the AniList API to the
+ * database. Both land in the `anime` table; `media_type` tells them apart.
  */
 import supabase from "../supabase-client";
-import { getAnimeById, withRetry } from "../services/anilistApi";
+import { MANGA_FORMATS, getMediaById, withRetry } from "../services/anilistApi";
+import type { AniListMedia } from "../services/anilistApi";
+import { isOneOf } from "../utils/enumGuard";
 import {
   collectBackbone,
   createResolveContext,
@@ -15,7 +18,7 @@ import type {
   ResolveContext,
 } from "../services/anilistFranchise";
 import { createKnownFranchiseLookup } from "./franchiseLookup";
-import { mapAniListToAnime } from "./animeMapping";
+import { mapAniListToAnime, mediaTypeOf } from "./animeMapping";
 import type { Anime } from "../types/database.types";
 
 /**
@@ -75,9 +78,43 @@ const importBackboneMembers = async (
 };
 
 /**
- * Import anime from the AniList API to the database. Also imports the rest of
- * the series: every backbone member (sequel/prequel chain) of the entry's
- * franchise is upserted alongside it.
+ * Resolve an entry's franchise — anime only. Manga is flat: no franchise key,
+ * so it never groups into a series or reaches the `franchises` view, and the
+ * relation walk (which only understands anime) is skipped entirely.
+ */
+const resolveFranchise = (
+  media: AniListMedia,
+  ctx: ResolveContext
+): Promise<FranchiseInfo | undefined> =>
+  mediaTypeOf(media) === "anime"
+    ? resolveFranchiseKey(media, ctx)
+    : Promise.resolve(undefined);
+
+const isMangaFormat = isOneOf(MANGA_FORMATS);
+
+/**
+ * Fetch a title for import, refusing what Issho doesn't carry. Search already
+ * narrows manga to MANGA_FORMATS; this holds the same line for an id that
+ * arrives some other way, so a light novel can't slip into the catalog.
+ */
+const fetchImportableMedia = async (
+  anilistId: number
+): Promise<AniListMedia> => {
+  const media = await withRetry(() => getMediaById(anilistId));
+  if (!media) {
+    throw new Error(`AniList has no title with id ${anilistId}`);
+  }
+  if (mediaTypeOf(media) === "manga" && !isMangaFormat(media.format)) {
+    throw new Error("Issho doesn't track this format yet");
+  }
+  return media;
+};
+
+/**
+ * Import a title from the AniList API to the database. The id alone says
+ * whether it's an anime or a manga (AniList keeps both in one id space). For
+ * anime this also imports the rest of the series: every backbone member
+ * (sequel/prequel chain) of the entry's franchise is upserted alongside it.
  *
  * @param anilistId AniList media ID
  * @returns Returns the anime record (either newly created or existing)
@@ -101,12 +138,9 @@ export const importAnimeFromAniList = async (
   }
 
   // Fetch details and resolve the franchise from AniList
-  const media = await withRetry(() => getAnimeById(anilistId));
-  if (!media) {
-    throw new Error(`AniList has no anime with id ${anilistId}`);
-  }
+  const media = await fetchImportableMedia(anilistId);
   const ctx = createResolveContext(lookupKnownFranchise);
-  const franchise = await resolveFranchiseKey(media, ctx);
+  const franchise = await resolveFranchise(media, ctx);
   const animeData = mapAniListToAnime(media, franchise);
 
   // Upsert keyed on anilist_id so the same season added twice never
@@ -123,7 +157,7 @@ export const importAnimeFromAniList = async (
   }
 
   // Bring in the rest of the series so the franchise arrives whole
-  await importBackboneMembers(media.id, franchise, ctx);
+  if (franchise) await importBackboneMembers(media.id, franchise, ctx);
 
   return data;
 };
@@ -149,11 +183,11 @@ export const refreshAnimeFromAniList = async (
   }
 
   // Fetch latest data from AniList (re-resolving the franchise too)
-  const media = await withRetry(() => getAnimeById(currentAnime.anilist_id));
+  const media = await withRetry(() => getMediaById(currentAnime.anilist_id));
   if (!media) {
-    throw new Error(`AniList has no anime with id ${currentAnime.anilist_id}`);
+    throw new Error(`AniList has no title with id ${currentAnime.anilist_id}`);
   }
-  const franchise = await resolveFranchiseKey(
+  const franchise = await resolveFranchise(
     media,
     createResolveContext(lookupKnownFranchise)
   );

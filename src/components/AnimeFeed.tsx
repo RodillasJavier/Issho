@@ -1,13 +1,18 @@
 /**
  * src/components/AnimeFeed.tsx
  *
- * Season detail view (route /anime/:id): a full-bleed hero for the season,
- * a sticky sidebar with per-season watchlist tracking and a link up to its
- * series with the sibling "Seasons & films" list (current season
- * highlighted), and the season's own community entries.
+ * One title's detail view (routes /anime/:id and /manga/:id): a full-bleed
+ * hero, a sticky sidebar with list tracking, and the title's own community
+ * entries. An anime season also links up to its series and lists its sibling
+ * "Seasons & films" (current season highlighted); a manga is flat, so it has
+ * neither, and shows chapters and volumes where an anime shows episodes.
+ *
+ * The page pulls the site along with it (useSyncMediaMode), so a shared
+ * manga link opens the manga site, and a URL with the other medium's prefix
+ * redirects to the canonical one.
  */
 import { useEffect, useMemo } from "react";
-import { Link } from "react-router";
+import { Link, Navigate, useLocation } from "react-router";
 import { ArrowRight, Plus } from "lucide-react";
 import type { Anime } from "../types/database.types";
 import { useQuery } from "@tanstack/react-query";
@@ -32,7 +37,9 @@ import {
   useFranchiseMembers,
 } from "../hooks/useFranchiseMembers";
 import { franchiseDisplayTitle } from "../utils/franchise";
-import { splitGenres } from "../utils/anime";
+import { animeDetailPath, splitGenres } from "../utils/anime";
+import { useSyncMediaMode } from "../hooks/useMediaMode";
+import { MEDIA_COPY, detailStats } from "../constants/mediaCopy";
 
 // #region Types
 interface AnimeFeedProps {
@@ -43,6 +50,7 @@ interface AnimeFeedProps {
 // #region Component Logic
 export const AnimeFeed = ({ animeId }: AnimeFeedProps) => {
   const { user } = useAuth();
+  const location = useLocation();
 
   // Shares the feed cache with the homepage feed/Friends page/Series page
   // (per CLAUDE.md), so this never triggers its own fetch once that's warm,
@@ -79,6 +87,8 @@ export const AnimeFeed = ({ animeId }: AnimeFeedProps) => {
     staleTime: ANIME_METADATA_STALE_TIME,
   });
 
+  useSyncMediaMode(anime?.media_type);
+
   const franchiseKey = anime?.franchise_key ?? null;
   const { franchiseMembers, isMultiEntryFranchise } =
     useFranchiseMembers(franchiseKey);
@@ -112,12 +122,23 @@ export const AnimeFeed = ({ animeId }: AnimeFeedProps) => {
   // #region Render
   if (error) {
     console.error(error);
-    return <div>Error loading anime: {error.message}</div>;
+    return <div>Error loading title: {error.message}</div>;
   }
 
   if (isLoading || !anime) {
     return <DetailPageSkeleton />;
   }
+
+  // /anime/:id for a manga (or the reverse) still finds the row, since both
+  // live in one table; send it to the prefix that matches.
+  const canonicalPath = animeDetailPath(anime);
+  if (location.pathname !== canonicalPath) {
+    return <Navigate to={{ ...location, pathname: canonicalPath }} replace />;
+  }
+
+  const media = anime.media_type;
+  const copy = MEDIA_COPY[media];
+  const stats = detailStats(anime);
 
   const bannerUrl = anime.banner_image_url ?? anime.cover_image_url ?? null;
   const subtitle = [anime.name_japanese, anime.year?.toString()]
@@ -129,7 +150,7 @@ export const AnimeFeed = ({ animeId }: AnimeFeedProps) => {
     <div className="flex flex-col gap-10">
       <DetailHero
         bannerUrl={bannerUrl}
-        eyebrow="Season"
+        eyebrow={copy.detailEyebrow}
         title={anime.name}
         subtitle={subtitle || undefined}
         aboveActions={
@@ -144,7 +165,9 @@ export const AnimeFeed = ({ animeId }: AnimeFeedProps) => {
           ) : undefined
         }
         statusBadge={
-          listEntry ? <WatchStatusBadge status={listEntry.status} /> : undefined
+          listEntry ? (
+            <WatchStatusBadge status={listEntry.status} media={media} />
+          ) : undefined
         }
         genres={genres}
         description={anime.description}
@@ -153,10 +176,7 @@ export const AnimeFeed = ({ animeId }: AnimeFeedProps) => {
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
         <DetailSidebar
           rating={listEntry?.rating ?? null}
-          secondaryStat={{
-            label: "Episodes",
-            value: anime.episode_count ?? "—",
-          }}
+          stats={stats}
           actions={
             <>
               <Link
@@ -169,6 +189,7 @@ export const AnimeFeed = ({ animeId }: AnimeFeedProps) => {
               {user && (
                 <ListStatusButton
                   target={{ kind: "anime", anime_id: animeId }}
+                  media={media}
                 />
               )}
               <ShareButton />
@@ -193,8 +214,8 @@ export const AnimeFeed = ({ animeId }: AnimeFeedProps) => {
             entries={entries}
             emptyMessage={
               user
-                ? "No activity for this season from you or your friends yet. Be the first to post!"
-                : "Sign in to see activity for this season from your friends."
+                ? `No activity for ${copy.thisTitle} from you or your friends yet. Be the first to post!`
+                : `Sign in to see activity for ${copy.thisTitle} from your friends.`
             }
           />
         </section>

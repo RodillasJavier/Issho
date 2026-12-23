@@ -15,26 +15,11 @@ import {
   isFeedView,
   type FeedView,
 } from "../constants/feedView";
+import { readStoredChoice, storeChoice } from "../utils/storedChoice";
 import { useUrlParam } from "./useUrlParam";
 
-// Storage can throw (Safari private mode, blocked site data); the layout is
-// a nicety, so a failure just means "no remembered choice".
-const readStoredView = (): FeedView => {
-  try {
-    const stored = localStorage.getItem(FEED_VIEW_STORAGE_KEY);
-    return isFeedView(stored) ? stored : DEFAULT_FEED_VIEW;
-  } catch {
-    return DEFAULT_FEED_VIEW;
-  }
-};
-
-const storeView = (view: FeedView) => {
-  try {
-    localStorage.setItem(FEED_VIEW_STORAGE_KEY, view);
-  } catch {
-    // See readStoredView.
-  }
-};
+const readStoredView = (): FeedView =>
+  readStoredChoice(FEED_VIEW_STORAGE_KEY, isFeedView, DEFAULT_FEED_VIEW);
 
 export function useFeedView() {
   // Read once per mount, not per render: re-reading would let a choice made
@@ -56,7 +41,7 @@ export function useFeedView() {
     // The default is written as an absent param, which reads `stored` — so
     // it has to move with the choice, not just localStorage.
     setStored(next);
-    storeView(next);
+    storeChoice(FEED_VIEW_STORAGE_KEY, next);
     setUrlView(next);
   };
 

@@ -54,6 +54,7 @@ const show = (
 const target: RateTarget = {
   target: { kind: "anime", anime_id: "frieren-2" },
   franchiseKey: FRANCHISE_KEY,
+  media: "anime",
   title: "Frieren",
   genres: ["Action"],
 };

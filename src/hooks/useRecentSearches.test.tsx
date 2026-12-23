@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
 import { renderWithProviders, testUser } from "../test/renderWithProviders";
+import { memoryStorage } from "../test/memoryStorage";
 import { useRecentSearches } from "./useRecentSearches";
 
 const Probe = () => {
@@ -19,22 +20,6 @@ const Probe = () => {
       </button>
     </>
   );
-};
-
-/** In-memory storage: Node's own experimental `localStorage` global shadows
- * jsdom's in this environment and is unusable without a backing file. */
-const memoryStorage = (): Storage => {
-  const items = new Map<string, string>();
-  return {
-    get length() {
-      return items.size;
-    },
-    clear: () => items.clear(),
-    getItem: (key) => items.get(key) ?? null,
-    key: (index) => [...items.keys()][index] ?? null,
-    removeItem: (key) => void items.delete(key),
-    setItem: (key, value) => void items.set(key, String(value)),
-  };
 };
 
 describe("useRecentSearches", () => {
@@ -67,6 +52,24 @@ describe("useRecentSearches", () => {
     expect(screen.getByRole("status")).toHaveTextContent("frieren,mine");
     expect(localStorage.getItem("issho.recentSearches.anon")).toBe(
       '["anon-term"]'
+    );
+  });
+
+  it("keeps the manga site's searches apart from the anime site's", () => {
+    renderWithProviders(<Probe />, {
+      auth: { user: testUser() },
+      mediaMode: "manga",
+    });
+
+    // The anime site's "mine" is not offered here.
+    expect(screen.getByRole("status")).toHaveTextContent("");
+    fireEvent.click(screen.getByText("remember"));
+    expect(screen.getByRole("status")).toHaveTextContent("frieren");
+    expect(localStorage.getItem("issho.recentSearches.manga.user-1")).toBe(
+      '["frieren"]'
+    );
+    expect(localStorage.getItem("issho.recentSearches.user-1")).toBe(
+      '["mine"]'
     );
   });
 });

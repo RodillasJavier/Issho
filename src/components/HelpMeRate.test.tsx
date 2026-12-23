@@ -24,6 +24,7 @@ import {
   fetchFranchises,
 } from "../services/supabase/franchises";
 import type { Profile, RatingScale } from "../types/database.types";
+import { profileQueryKey } from "../services/supabase/profiles";
 import type { ListEntry } from "../types/listEntry";
 import type { RateTarget } from "../utils/helpMeRate";
 import { RatingStep } from "./RatingStep";
@@ -223,6 +224,25 @@ describe("Help me rate", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Low").closest("li")).toHaveTextContent("7.4/10");
     await user.click(button("Use 7.6"));
+    expect(saved.mock.calls).toEqual([[76]]);
+  });
+
+  it("finishes on the scale it opened on if that changes midway", async () => {
+    scale = "point_10_decimal";
+    const list = { Low: 7.4, High: 7.8, Top: 9.1 };
+    const user = setup(
+      Object.entries(list).map(([name, points]) => show(name, points))
+    );
+    await start(user);
+    act(() =>
+      queryClient.setQueryData(profileQueryKey(testUser().id), {
+        rating_scale: "point_10",
+      })
+    );
+    await answerAll(user, list, (points) =>
+      points > 7.6 ? "Liked it less" : "Liked it more"
+    );
+    await user.click(button("Use 8"));
     expect(saved.mock.calls).toEqual([[76]]);
   });
 

@@ -28,19 +28,19 @@ export const snapScore = (score: number, scale: RatingScale): number => {
 };
 
 /**
- * One step up or down the scale from the rating as shown, stopping at its
- * ends. Unrated starts from the middle.
+ * One step up or down the scale from the rating as shown. At either end the
+ * score stays as it is. Unrated starts from the middle.
  */
 export const stepScore = (
   score: number | null,
   direction: 1 | -1,
   scale: RatingScale
-): number =>
-  score == null
-    ? START_SCORE
-    : clampScore(
-        snapScore(score + direction * RATING_SCALES[scale].step, scale)
-      );
+): number => {
+  if (score == null) return START_SCORE;
+  const { step } = RATING_SCALES[scale];
+  const next = snapScore(score, scale) + direction * step;
+  return next < step || next > MAX_SCORE ? score : next;
+};
 
 /** A value on `scale` (4.5 stars, 8.7, 87) as a canonical score. */
 export const toScore = (value: number, scale: RatingScale): number =>

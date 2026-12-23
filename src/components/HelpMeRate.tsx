@@ -82,15 +82,23 @@ export const HelpMeRate = ({
   disabled = false,
 }: HelpMeRateProps) => {
   const { scale } = useRatingScale();
+  // The pool's scores are snapped to the scale it was opened on, so the flow
+  // finishes on that one even if the viewer's changes in another tab.
+  const [flowScale] = useState(scale);
   const firstComparison = () =>
-    nextComparison(INITIAL_HELP_ME_RATE_STATE, pool, rateTarget.genres, scale);
+    nextComparison(
+      INITIAL_HELP_ME_RATE_STATE,
+      pool,
+      rateTarget.genres,
+      flowScale
+    );
 
   const [state, setState] = useState(INITIAL_HELP_ME_RATE_STATE);
   // Held rather than derived, so the target's genres loading late can't swap
   // the question out from under the user. Null once it's time for the result.
   const [current, setCurrent] = useState(firstComparison);
 
-  const suggestion = current ? null : suggestRating(state, scale);
+  const suggestion = current ? null : suggestRating(state, flowScale);
 
   // Each step replaces the button that was just pressed, which would drop
   // keyboard and screen-reader users back at the top of the page.
@@ -106,7 +114,7 @@ export const HelpMeRate = ({
   const handleAnswer = (answer: ComparisonAnswer | "skip") => {
     if (!current) return;
     const nextState = applyAnswer(state, current, answer);
-    const next = nextComparison(nextState, pool, rateTarget.genres, scale);
+    const next = nextComparison(nextState, pool, rateTarget.genres, flowScale);
     if (!next && nextState.answered.length === 0) {
       onNoResult();
       return;

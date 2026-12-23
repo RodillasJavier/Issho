@@ -38,8 +38,14 @@ export const SliderRatingInput = ({
   onChange,
   disabled = false,
 }: SliderRatingInputProps) => {
-  /** The field's text while it is being edited; null shows the rating. */
-  const [draft, setDraft] = useState<string | null>(null);
+  /**
+   * The field's text while it is being edited, and the rating it started
+   * from. Null shows the rating.
+   */
+  const [draft, setDraft] = useState<{
+    text: string;
+    before: number | null;
+  } | null>(null);
 
   const { max } = RATING_SCALES[scale];
   const shown = value == null ? "" : formatScore(value, scale);
@@ -49,14 +55,19 @@ export const SliderRatingInput = ({
     onChange(stepScore(value, direction, scale));
 
   const handleType = (typed: string) => {
-    setDraft(typed);
+    setDraft({ text: typed, before: draft ? draft.before : value });
     // A half-typed value ("", "0.") leaves the rating alone until blur.
     const score = parseScore(typed, scale);
     if (score != null) onChange(score);
   };
 
   const finishTyping = () => {
-    if (draft != null && draft.trim() === "") onChange(null);
+    if (!draft) return;
+    if (draft.text.trim() === "") onChange(null);
+    // "1o" passed through "1" on its way to being a typo, so undo that too.
+    else if (parseScore(draft.text, scale) == null && value !== draft.before) {
+      onChange(draft.before);
+    }
     setDraft(null);
   };
 
@@ -117,7 +128,7 @@ export const SliderRatingInput = ({
           inputMode="decimal"
           autoComplete="off"
           placeholder="—"
-          value={draft ?? shown}
+          value={draft?.text ?? shown}
           disabled={disabled}
           aria-label={`Rating out of ${max}`}
           onChange={(event) => handleType(event.target.value)}

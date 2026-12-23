@@ -106,6 +106,12 @@ describe("stepScore", () => {
     expect(stepScore(10, -1, "stars_5")).toBe(10);
   });
 
+  it("steps from a score below the scale's lowest as from the lowest", () => {
+    // 0.3 out of 10 reads as half a star.
+    expect(stepScore(3, 1, "stars_5")).toBe(20);
+    expect(stepScore(3, -1, "stars_5")).toBe(3);
+  });
+
   it("starts an unrated entry in the middle", () => {
     expect(stepScore(null, 1, "stars_5")).toBe(50);
   });

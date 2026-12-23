@@ -154,6 +154,14 @@ describe("10 point, decimal", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it("puts the rating back when a number turns into a typo", async () => {
+    const user = renderPicker("point_10_decimal", 87);
+    await user.clear(await field());
+    await user.type(await field(), "1o{Enter}");
+    expect(await field()).toHaveValue("8.7");
+    expect(onChange).toHaveBeenLastCalledWith(87);
+  });
+
   it("clears the rating when the field is left empty", async () => {
     const user = renderPicker("point_10_decimal", 87);
     await user.clear(await field());

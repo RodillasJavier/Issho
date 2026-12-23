@@ -45,7 +45,7 @@ export const StarRatingInput = ({
 }: RatingInputProps) => {
   /** Score under the pointer: a preview until it is released. */
   const [preview, setPreview] = useState<number | null>(null);
-  /** Set from press to release. `moved` tells a drag from a tap. */
+  /** Set from press to release. `moved`: it has been off the current rating. */
   const press = useRef<{ moved: boolean } | null>(null);
 
   const current = value == null ? null : snapScore(value, "stars_5");
@@ -55,8 +55,9 @@ export const StarRatingInput = ({
     if (disabled || event.button !== 0) return;
     // Keeps the drag going when the finger leaves the row.
     event.currentTarget.setPointerCapture(event.pointerId);
-    press.current = { moved: false };
-    setPreview(scoreAt(event));
+    const score = scoreAt(event);
+    press.current = { moved: score !== current };
+    setPreview(score);
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLElement>) => {

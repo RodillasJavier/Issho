@@ -113,6 +113,15 @@ describe("5 stars", () => {
     expect(onChange).toHaveBeenLastCalledWith(40);
   });
 
+  it("keeps the rating when a drag ends on it from elsewhere", async () => {
+    renderPicker("stars_5", 40);
+    const row = await stars();
+    fireEvent.pointerDown(row, { clientX: 75, button: 0 });
+    fireEvent.pointerMove(row, { clientX: 110 });
+    fireEvent.pointerUp(row, { clientX: 110 });
+    expect(onChange.mock.calls).toEqual([[40]]);
+  });
+
   it("moves in half stars from the keyboard", async () => {
     const user = renderPicker("stars_5", 90);
     const row = await stars();

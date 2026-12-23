@@ -16,22 +16,28 @@ import { useAnimeCatalog } from "../hooks/useAnimeCatalog";
 import { useAuth } from "../hooks/useAuth";
 import { useFranchiseMembers } from "../hooks/useFranchiseMembers";
 import { StatusOptionList } from "./StatusOptionList";
-import { RatingPicker } from "./RatingPicker";
+import { RatingStep } from "./RatingStep";
 import { SeasonsCompletedPrompt } from "./SeasonsCompletedPrompt";
 import { REVIEW_MAX } from "../constants/listEntry";
 import { fetchAnime } from "../services/supabase/anime";
 import {
   getUserAnimeEntry,
-  fetchAllUserAnimeEntries,
   addUserAnimeEntryListOnly,
   updateUserAnimeEntryFields,
 } from "../services/supabase/userAnimeList";
+import {
+  USER_LIST_STALE_TIME,
+  fetchUserListEntries,
+  listInvalidationKeys,
+  userListQueryKey,
+} from "../services/supabase/userLists";
 import {
   getUserFranchiseEntry,
   addUserFranchiseEntry,
   updateUserFranchiseEntry,
 } from "../services/supabase/userFranchiseList";
 import { franchiseDisplayTitle, franchiseRootMember } from "../utils/franchise";
+import { toRateTarget } from "../utils/helpMeRate";
 
 // #region Types & Constants
 import type { Anime, AnimeStatus } from "../types/database.types";
@@ -242,9 +248,10 @@ export const CreateEntry = () => {
   const { data: allAnime } = useAnimeCatalog();
 
   const { data: userList } = useQuery({
-    queryKey: ["userAnimeList", user?.id, "all"],
-    queryFn: () => fetchAllUserAnimeEntries(user!.id),
+    queryKey: userListQueryKey(user?.id),
+    queryFn: () => fetchUserListEntries(user!.id),
     enabled: !!user,
+    staleTime: USER_LIST_STALE_TIME,
   });
 
   const { franchiseMembers, isMultiEntryFranchise } = useFranchiseMembers(
@@ -265,6 +272,16 @@ export const CreateEntry = () => {
     ? (seriesTitle ?? selectedAnime?.name)
     : selectedAnime?.name;
 
+  const rateTarget =
+    selectedAnime &&
+    toRateTarget(
+      isFranchiseScope && selectedAnime.franchise_key != null
+        ? { kind: "franchise", franchise_key: selectedAnime.franchise_key }
+        : { kind: "anime", anime_id: selectedAnime.id },
+      displayTitle ?? selectedAnime.name,
+      isFranchiseScope ? (franchiseMembers ?? []) : [selectedAnime]
+    );
+
   // The picker searches within the selected list, or the whole catalogue when
   // no list tab is active. Capped so long watch lists / large catalogues stay
   // scannable — searching narrows things down.
@@ -277,6 +294,7 @@ export const CreateEntry = () => {
 
     const source = activeTab
       ? (userList ?? [])
+          .filter((entry) => entry.kind === "anime")
           .filter((entry) => entry.status === activeTab && entry.anime)
           .map((entry) => entry.anime as Anime)
       : (allAnime ?? []);
@@ -305,13 +323,17 @@ export const CreateEntry = () => {
         user.id
       );
     },
+    // Even on failure: the list row is written before the feed post, so it
+    // may have been saved when the post wasn't.
+    onSettled: () => {
+      listInvalidationKeys(user?.id).forEach((queryKey) =>
+        queryClient.invalidateQueries({ queryKey })
+      );
+    },
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ["entries"] });
       queryClient.invalidateQueries({ queryKey: ["animeEntries"] });
       queryClient.invalidateQueries({ queryKey: ["franchiseEntries"] });
-      queryClient.invalidateQueries({ queryKey: ["userAnimeList"] });
-      queryClient.invalidateQueries({ queryKey: ["userFranchiseList"] });
-      queryClient.invalidateQueries({ queryKey: ["userList"] });
 
       // Ask about sweeping the seasons before leaving — navigating first would
       // unmount the prompt, and the transition is only offered once.
@@ -334,7 +356,7 @@ export const CreateEntry = () => {
 
   // #region Render
   return (
-    <div className="grid w-full gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
+    <div className="grid w-full grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
       {/* Left column */}
       <div className="flex flex-col gap-10">
         {/* 01 Pick an anime */}
@@ -476,33 +498,15 @@ export const CreateEntry = () => {
 
         {/* Rating */}
         <section className="rounded-xl border border-zinc-800 bg-[#0c0c0f] p-5">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
-                Optional
-              </p>
-              <h2 className="mt-1 text-xl font-semibold text-white">
-                Your rating
-              </h2>
-            </div>
-            {score != null && (
-              <button
-                type="button"
-                onClick={() => setScore(null)}
-                className="cursor-pointer text-sm text-zinc-500 transition-colors hover:text-zinc-200"
-              >
-                Clear
-              </button>
-            )}
-          </div>
-
-          <div className="mt-4">
-            <RatingPicker
-              value={score}
-              onChange={setScore}
-              hint="Tap a score. You can still share an entry without one."
-            />
-          </div>
+          <RatingStep
+            // A comparison in progress is about one anime at one level.
+            key={`${selectedAnime?.id}:${isFranchiseScope}`}
+            value={score}
+            onChange={setScore}
+            hint="Tap a score. You can still share an entry without one."
+            headingLevel="h2"
+            rateTarget={rateTarget ?? undefined}
+          />
         </section>
 
         <div>

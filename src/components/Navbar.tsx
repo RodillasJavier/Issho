@@ -4,7 +4,7 @@
  * Floating pill navigation. The centre cluster keeps its items icon-only until
  * one is active or the navbar as a whole is hovered (the wider hover region
  * avoids flicker when the cursor overshoots a button), which is what lets
- * four destinations and the search box sit in a bar this narrow. While the
+ * five destinations and the search box sit in a bar this narrow. While the
  * search is in use every label folds back to its icon to make room for it.
  * The account menu on the right owns profile, settings, and sign out.
  *
@@ -17,6 +17,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   BookmarkIcon,
+  CalendarDaysIcon,
   LogOutIcon,
   MenuIcon,
   PenLineIcon,
@@ -61,7 +62,9 @@ const navItemResting =
 /** Desktop pill content — icon plus a label that unfurls on hover/focus of
  * the group, or stays unfurled while `active`. While focus is in the search
  * (the `data-nav-search` slot) every label, even the active one, folds back
- * to its icon to make room — `!` so it beats the hover/active states. */
+ * to its icon to make room — `!` so it beats the hover/active states. Hover
+ * leaves them folded below `lg`, and below `xl` on /search, where the search
+ * box stays open: there isn't room for five labels (each has a tooltip). */
 const DesktopNavLabel = ({
   icon: Icon,
   label,
@@ -78,8 +81,9 @@ const DesktopNavLabel = ({
         "overflow-hidden whitespace-nowrap transition-all duration-300 ease-out",
         active
           ? "ml-1.5 max-w-22.5 opacity-100"
-          : "max-w-0 opacity-0 group-hover/nav:ml-1.5 group-hover/nav:max-w-22.5 group-hover/nav:opacity-100 group-focus-within/navitem:ml-1.5 group-focus-within/navitem:max-w-22.5 group-focus-within/navitem:opacity-100",
-        "group-has-[[data-nav-search]:focus-within]/nav:ml-0! group-has-[[data-nav-search]:focus-within]/nav:max-w-0! group-has-[[data-nav-search]:focus-within]/nav:opacity-0!"
+          : "max-w-0 opacity-0 lg:group-hover/nav:ml-1.5 lg:group-hover/nav:max-w-22.5 lg:group-hover/nav:opacity-100 group-focus-within/navitem:ml-1.5 group-focus-within/navitem:max-w-22.5 group-focus-within/navitem:opacity-100",
+        "group-has-[[data-nav-search]:focus-within]/nav:ml-0! group-has-[[data-nav-search]:focus-within]/nav:max-w-0! group-has-[[data-nav-search]:focus-within]/nav:opacity-0!",
+        "max-xl:group-has-[[data-nav-search=page]]/nav:ml-0! max-xl:group-has-[[data-nav-search=page]]/nav:max-w-0! max-xl:group-has-[[data-nav-search=page]]/nav:opacity-0!"
       )}
     >
       {label}
@@ -294,6 +298,11 @@ export const Navbar = ({ authPage = false }: NavbarProps = {}) => {
       icon: PenLineIcon,
     },
     {
+      label: "Calendar",
+      state: { kind: "ready", to: "/calendar" },
+      icon: CalendarDaysIcon,
+    },
+    {
       label: "Friends",
       state: friendsAndListState("/friends"),
       icon: UsersIcon,
@@ -367,13 +376,13 @@ export const Navbar = ({ authPage = false }: NavbarProps = {}) => {
             to="/"
             aria-label="Issho home"
             className={cn(
-              "min-w-0 justify-self-start truncate rounded pl-2 font-mono text-base font-semibold",
+              "max-w-full min-w-0 justify-self-start truncate rounded pl-2 font-mono text-base font-semibold",
               "text-content transition sm:pl-2.5 sm:text-lg",
               focusRing
             )}
           >
             Issho
-            <span className="text-accent-line">
+            <span className="text-accent-line md:max-lg:hidden">
               {profile?.username ? `.${profile.username}` : ""}
             </span>
           </Link>
@@ -388,7 +397,7 @@ export const Navbar = ({ authPage = false }: NavbarProps = {}) => {
               <Fragment key={item.label}>
                 {/* Search takes the middle slot, where "Anime" used to be. */}
                 {index === SEARCH_SLOT && (
-                  <li data-nav-search>
+                  <li data-nav-search={onSearchPage ? "page" : ""}>
                     <NavSearch inputRef={desktopSearchRef} />
                   </li>
                 )}
@@ -537,7 +546,7 @@ export const Navbar = ({ authPage = false }: NavbarProps = {}) => {
   );
 };
 
-/** The search sits just before this item (Friends) in the desktop pill. */
+/** The search sits just before this item (Calendar) in the desktop pill. */
 const SEARCH_SLOT = 2;
 
 const isTypingTarget = (target: EventTarget | null): boolean =>

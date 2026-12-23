@@ -128,6 +128,15 @@ What's asserted:
   see), undoing the action deletes the row, only the recipient can read or mark
   it read, and no client can insert, delete, or rewrite anything but `read_at`.
 
+- **Write ownership** (`writeOwnership.test.ts`) — a row can only be created,
+  changed or removed by its owner. The attacker is usually the owner's
+  *friend*, since against a stranger the SELECT policy hides the row first and
+  a broken write policy goes unnoticed. One catalog-driven test checks every
+  write policy on a table with a `user_id`, so a new table is covered by
+  default. Also: `entries` takes INSERT on every column but `id` and
+  `created_at` and no UPDATE, a review is capped at 10,000 characters, and
+  the API roles hold no `TRUNCATE`, `REFERENCES`, `TRIGGER` or `MAINTAIN`.
+
 The harness stands in a trimmed `storage` schema — `buckets`, `objects` and
 `foldername` — so the avatar policies can be applied and exercised against plain
 Postgres. It is not a faithful copy; keep it in step with the columns the storage

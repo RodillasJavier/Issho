@@ -14,6 +14,7 @@ import {
   cancelFriendRequest,
   unfriend,
 } from "../services/supabase/friendships";
+import { invalidateNotifications } from "../services/supabase/notifications";
 
 interface FriendButtonProps {
   targetUserId: string;
@@ -51,6 +52,7 @@ export const FriendButton = ({ targetUserId }: FriendButtonProps) => {
       });
       queryClient.invalidateQueries({ queryKey: ["friends"] });
       queryClient.invalidateQueries({ queryKey: ["pendingRequests"] });
+      invalidateNotifications(queryClient);
     },
   });
 
@@ -62,6 +64,7 @@ export const FriendButton = ({ targetUserId }: FriendButtonProps) => {
         queryKey: ["friendshipStatus", targetUserId],
       });
       queryClient.invalidateQueries({ queryKey: ["pendingRequests"] });
+      invalidateNotifications(queryClient);
     },
   });
 
@@ -83,6 +86,7 @@ export const FriendButton = ({ targetUserId }: FriendButtonProps) => {
         queryKey: ["friendshipStatus", targetUserId],
       });
       queryClient.invalidateQueries({ queryKey: ["friends"] });
+      invalidateNotifications(queryClient);
     },
   });
 

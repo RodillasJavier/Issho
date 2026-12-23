@@ -27,7 +27,8 @@ truncate
   public.comments,
   public.user_anime_entries,
   public.user_franchise_entries,
-  public.friendships
+  public.friendships,
+  public.notifications
   restart identity cascade;
 
 delete from auth.users;

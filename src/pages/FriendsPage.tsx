@@ -34,6 +34,7 @@ import { FriendChannel } from "../components/FriendChannel";
 import { FriendDirectoryCard } from "../components/FriendDirectoryCard";
 import { EmptyFeedState } from "../components/EntryList";
 import { Skeleton } from "../components/ui/Skeleton";
+import { invalidateNotifications } from "../services/supabase/notifications";
 import type { Entry, Friendship, Profile } from "../types/database.types";
 
 type FriendsViewMode = "channels" | "directory";
@@ -86,6 +87,7 @@ export const FriendsPage = () => {
     mutationFn: (friendshipId: string) => unfriend(friendshipId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["friends", profile?.id] });
+      invalidateNotifications(queryClient);
     },
   });
 

@@ -6,10 +6,17 @@
  */
 import {
   hasAuthor,
+  type Anime,
   type Entry,
   type MediaType,
   type PublicEntry,
 } from "../types/database.types";
+
+/** The slice of an entry its title is derived from — any join that carries
+ * these fields can be named, not just a full feed entry. */
+type TitledEntry = Pick<Entry, "franchise_key"> & {
+  anime?: Pick<Anime, "name" | "franchise_title"> | null;
+};
 
 /**
  * Which site an entry belongs to, read off its joined title. An entry whose
@@ -38,7 +45,7 @@ export const entriesForMedia = <T extends Entry | PublicEntry>(
  * whole franchise, so it shows the franchise title rather than its anchor
  * season's name.
  */
-export const getEntryAnimeTitle = (entry: Entry | PublicEntry): string =>
+export const getEntryAnimeTitle = (entry: TitledEntry): string =>
   (entry.franchise_key
     ? (entry.anime?.franchise_title ?? entry.anime?.name)
     : entry.anime?.name) ?? "Unknown Anime";

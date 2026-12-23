@@ -129,6 +129,11 @@ What's asserted:
   else's folder is refused, and reads stay open to `anon` (avatars render on
   logged-out pages) without extending to any other bucket.
 
+- **Notifications** — the triggers tell the right person (and nobody for a
+  dislike, a self-action, or a reply into a thread the recipient can no longer
+  see), undoing the action deletes the row, only the recipient can read or mark
+  it read, and no client can insert, delete, or rewrite anything but `read_at`.
+
 - **Write ownership** (`writeOwnership.test.ts`) — a row can only be created,
   changed or removed by its owner. The attacker is usually the owner's
   *friend*, since against a stranger the SELECT policy hides the row first and

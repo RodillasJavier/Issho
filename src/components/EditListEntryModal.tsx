@@ -12,6 +12,7 @@
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../hooks/useAuth";
+import { useFranchiseMembers } from "../hooks/useFranchiseMembers";
 import {
   updateListEntry,
   removeListEntry,
@@ -20,6 +21,7 @@ import {
 import { listEntryCopy } from "../constants/listEntry";
 import { EntryEditModal } from "./EntryEditModal";
 import { SeasonsCompletedPrompt } from "./SeasonsCompletedPrompt";
+import { toRateTarget } from "../utils/helpMeRate";
 import type { ListEntry } from "../types/listEntry";
 import { listEntryMedia } from "../utils/listEntries";
 
@@ -43,6 +45,16 @@ export const EditListEntryModal = ({
   const media = listEntryMedia(entry);
   const copy = listEntryCopy(entry.kind, media);
 
+  // A series row carries no metadata, so its genres come from its members.
+  const { franchiseMembers } = useFranchiseMembers(
+    entry.kind === "franchise" ? entry.franchise_key : null
+  );
+  const rateTarget = toRateTarget(
+    entry,
+    title,
+    entry.kind === "franchise" ? (franchiseMembers ?? []) : [entry.anime]
+  );
+
   return (
     <EntryEditModal
       media={media}
@@ -58,6 +70,7 @@ export const EditListEntryModal = ({
       initialStatus={entry.status}
       initialRating={entry.rating}
       initialReview={entry.review}
+      rateTarget={rateTarget}
       onUpdate={(updates) => updateListEntry(entry, updates)}
       onRemove={() => removeListEntry(entry)}
       onInvalidate={() => {

@@ -4,6 +4,8 @@
  * The 1–10 rating control: a conic-gradient score dial beside a grid of ten
  * buttons. Shared by the Create composer and the list edit modal.
  */
+import { RATING_SCALE } from "../constants/listEntry";
+
 // #region Types
 interface RatingPickerProps {
   value: number | null;
@@ -15,8 +17,6 @@ interface RatingPickerProps {
   disabled?: boolean;
 }
 // #endregion Types
-
-const RATINGS = Array.from({ length: 10 }, (_, index) => index + 1);
 
 // #region Render
 export const RatingPicker = ({
@@ -48,7 +48,7 @@ export const RatingPicker = ({
     </div>
 
     <div className="mt-4 grid grid-cols-5 gap-2">
-      {RATINGS.map((rating) => {
+      {RATING_SCALE.map((rating) => {
         const active = value === rating;
         return (
           <button

@@ -25,6 +25,11 @@ export const animeDetailPath = (anime: {
   media_type?: MediaType;
 }): string => `/${anime.media_type ?? "anime"}/${anime.id}`;
 
+/** Every genre across a set of anime, without repeats — a series' genres. */
+export const combinedGenres = (
+  anime: (Pick<Anime, "genres"> | undefined)[]
+): string[] => [...new Set(anime.flatMap((a) => splitGenres(a?.genres)))];
+
 /** Join the parts of a meta line that are present with " · ". */
 export const joinMeta = (
   parts: (string | number | null | undefined)[]

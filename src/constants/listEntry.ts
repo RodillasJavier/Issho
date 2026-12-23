@@ -11,6 +11,9 @@ import type { ListEntryKind } from "../types/listEntry";
 /** Shared by the Create composer and the list edit modal's review textareas. */
 export const REVIEW_MAX = 2000;
 
+/** Every score a rating can take, lowest first. */
+export const RATING_SCALE = Array.from({ length: 10 }, (_, i) => i + 1);
+
 /**
  * Shape/sizing shared by the app's two "current list status" buttons —
  * ListStatusButton (detail pages) and SearchResultCard (search results).
@@ -100,3 +103,30 @@ export const listEntryCopy = (
   kind === "anime" && media === "manga"
     ? { ...LIST_ENTRY_COPY.anime, ...MANGA_ENTRY_COPY }
     : LIST_ENTRY_COPY[kind];
+
+/** Button styling shared by RatingStep and the HelpMeRate flow it swaps in. */
+export const HELP_ME_RATE_BUTTON =
+  "cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 disabled:cursor-not-allowed disabled:opacity-40";
+export const HELP_ME_RATE_TEXT_BUTTON = `inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded text-sm text-zinc-400 hover:text-zinc-100 ${HELP_ME_RATE_BUTTON}`;
+
+/** Copy for the comparison-based rating helper, the same at both levels. */
+export const HELP_ME_RATE_COPY = {
+  button: "Help me rate",
+  /** @param noun what the site tracks: "anime" or "manga" */
+  disabledHint: (noun: string) =>
+    `Help me rate compares this to ${noun} you've already scored. Rate at least 3, with two different scores, to turn it on.`,
+  hiddenRating: "Your rating is hidden until the end",
+  /** Tells a series apart from a season of it that has the same title. */
+  wholeSeries: "Whole series",
+  genreTags: { similar: "Similar genre", different: "Different genre" },
+  answers: {
+    more: "Liked it more",
+    same: "About the same",
+    less: "Liked it less",
+  },
+  /** How each answer reads back in the result's list of comparisons. */
+  answered: { more: "More than", same: "Same as", less: "Less than" },
+  skip: "Can't compare these — show another",
+  noResult:
+    "Not enough to go on, since every comparison was skipped. Pick a score yourself, or try again.",
+} as const;

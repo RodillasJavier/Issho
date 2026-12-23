@@ -112,5 +112,10 @@ export const renderWithProviders = (
     ui
   );
 
-  return { ...render(element, { wrapper }), location, setMediaMode };
+  return {
+    ...render(element, { wrapper }),
+    location,
+    queryClient,
+    setMediaMode,
+  };
 };

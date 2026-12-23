@@ -13,18 +13,11 @@ import { useAuth } from "../hooks/useAuth";
 import { useListStatusEntry } from "../hooks/useListStatusEntry";
 import { StatusPickerDropdown } from "./StatusPickerDropdown";
 import { getAnimeByAnilistId } from "../api/animeImport";
-import { addAniListAnimeToList } from "../api/watchlist";
+import { titleStatusWrites } from "../api/watchlist";
 import { anilistDisplayTitle, mapAniListToAnime } from "../api/animeMapping";
 import { printFormatLabel } from "../constants/animeFormat";
 import { lengthLabel } from "../constants/mediaCopy";
-import { animeCatalogQueryKey } from "../services/supabase/anime";
-import {
-  getListEntry,
-  addListEntry,
-  updateListEntry,
-  removeListEntry,
-  listInvalidationKeys,
-} from "../services/supabase/userLists";
+import { getListEntry } from "../services/supabase/userLists";
 import { statusLabel, STATUS_COLORS } from "../constants/animeStatus";
 import { LIST_STATUS_BUTTON_BASE_CLASSNAME } from "../constants/listEntry";
 import { animeDetailPath, splitGenres } from "../utils/anime";
@@ -77,6 +70,11 @@ export const SearchResultCard = ({
   const mangaMeta =
     media === "manga" && row ? [printFormatLabel(row), lengthLabel(row)] : [];
 
+  const writes = titleStatusWrites({
+    anime: localAnime,
+    anilistId,
+    userId: user?.id,
+  });
   const {
     entry: listEntry,
     isLoading,
@@ -93,23 +91,10 @@ export const SearchResultCard = ({
       if (!local) return null;
       return getListEntry({ kind: "anime", anime_id: local.id }, user!.id);
     },
-    addEntry: (status: AnimeStatus) =>
-      localAnime
-        ? addListEntry(
-            { kind: "anime", anime_id: localAnime.id },
-            user!.id,
-            status,
-            { announce: true }
-          )
-        : addAniListAnimeToList(anilistId!, user!.id, status),
-    updateEntry: (entry, status) =>
-      updateListEntry(entry, { status }, { announce: true }),
-    removeEntry: (entry) => removeListEntry(entry),
+    ...writes,
     invalidateKeys: [
       ["searchListEntry", anilistId ?? localAnime?.id, user?.id],
-      ...listInvalidationKeys(user?.id),
-      animeCatalogQueryKey,
-      ["entries"],
+      ...writes.invalidateKeys,
     ],
     enabled: !!user,
   });

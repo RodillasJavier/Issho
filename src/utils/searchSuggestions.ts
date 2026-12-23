@@ -100,6 +100,10 @@ export const localSuggestion = (
   };
 };
 
+/** Row id of an AniList title, for matching one that's being opened. */
+export const remoteSuggestionId = (anilistId: number): string =>
+  `remote-${anilistId}`;
+
 export const remoteSuggestion = (media: AniListMedia): RemoteSuggestion => {
   const mediaType = mediaTypeOf(media);
   const title = anilistDisplayTitle(media) ?? `Unknown ${mediaType}`;
@@ -109,7 +113,7 @@ export const remoteSuggestion = (media: AniListMedia): RemoteSuggestion => {
       : null;
   return {
     kind: "remote",
-    id: `remote-${media.id}`,
+    id: remoteSuggestionId(media.id),
     media,
     title,
     meta: joinMeta([titleMeta(mapAniListToAnime(media)), altTitle]),

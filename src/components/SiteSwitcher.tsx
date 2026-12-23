@@ -36,7 +36,12 @@ export const SiteSwitcher = () => {
   };
 
   return (
-    <div ref={containerRef} className="relative min-w-0 justify-self-start">
+    // Shrinks (and clips) in the phone bar's flex row; from md the grid has to
+    // give it its full width, or the centred nav pill slides over it.
+    <div
+      ref={containerRef}
+      className="relative min-w-0 justify-self-start md:min-w-max"
+    >
       <button
         ref={triggerRef}
         type="button"
@@ -55,10 +60,12 @@ export const SiteSwitcher = () => {
         <span className="truncate">
           Issho<span className="text-accent-line">.{mode}</span>
         </span>
+        {/* The md bar is the tightest (five destinations and an open search
+            box), so the chevron is what gives way there, not the site name. */}
         <ChevronDownIcon
           aria-hidden
           className={cn(
-            "h-3 w-3 shrink-0 transition-transform duration-200",
+            "h-3 w-3 shrink-0 transition-transform duration-200 md:max-lg:hidden",
             open ? "rotate-180 text-content-muted" : "text-content-subtle"
           )}
         />

@@ -170,6 +170,8 @@ describe("media mode constants", () => {
     ["/entry/abc", true],
     // The manual-add form only exists for anime, so it counts as one too.
     ["/anime/create", true],
+    // Only anime airs, so the calendar is the anime site's alone.
+    ["/calendar", true],
     // Pages that simply follow the mode stay put on a switch.
     ["/entry/create", false],
     ["/", false],

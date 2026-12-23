@@ -118,7 +118,7 @@ describe("sortProfileCards", () => {
 
 describe("sort options", () => {
   it("offers every SortKey the comparator handles, and defaults to one of them", () => {
-    expect(SORT_OPTIONS.map((o) => o.key)).toEqual([
+    expect(SORT_OPTIONS.map((o) => o.value)).toEqual([
       "recent",
       "oldest",
       "rating_hi",
@@ -126,6 +126,6 @@ describe("sort options", () => {
       "title_az",
       "title_za",
     ]);
-    expect(SORT_OPTIONS.map((o) => o.key)).toContain(DEFAULT_SORT_KEY);
+    expect(SORT_OPTIONS.map((o) => o.value)).toContain(DEFAULT_SORT_KEY);
   });
 });

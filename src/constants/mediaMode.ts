@@ -24,11 +24,12 @@ export const isMediaMode = isOneOf<MediaType>(
 export const MEDIA_MODE_STORAGE_KEY = "issho.mediaMode";
 
 /**
- * Pages that show one particular title, so they belong to one site. Switching
- * site from one of these goes home rather than leaving the reader on a page
- * of the site they just left. `/entry/create` is not one: the composer simply
- * follows the mode.
+ * Pages that belong to one site: those showing one particular title, and the
+ * airing calendar, which only anime has. Switching site from one of these
+ * goes home rather than leaving the reader on a page of the site they just
+ * left. `/entry/create` is not one: the composer simply follows the mode.
  */
 export const isMediumSpecificPath = (pathname: string): boolean =>
   /^\/(anime|manga|series)\/[^/]+/.test(pathname) ||
+  pathname === "/calendar" ||
   (/^\/entry\/[^/]+/.test(pathname) && pathname !== "/entry/create");

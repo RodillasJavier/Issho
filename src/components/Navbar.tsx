@@ -7,7 +7,8 @@
  * five destinations and the search box sit in a bar this narrow. While the
  * search is in use every label folds back to its icon to make room for it.
  * The account menu on the right owns profile, settings, and sign out; the
- * notification bell sits beside it for signed-in visitors.
+ * notification bell sits beside it for signed-in visitors. The wordmark on
+ * the left switches between the anime and manga sites.
  *
  * Search is reachable from every page: ⌘K / Ctrl K, or "/" when not typing,
  * focuses the navbar box (or opens the full-screen sheet on phones).
@@ -29,10 +30,13 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
+import { useMediaMode } from "../hooks/useMediaMode";
+import { MEDIA_COPY } from "../constants/mediaCopy";
 import { useNavigationKey } from "../hooks/useNavigationKey";
 import { getProfileById, profileQueryKey } from "../services/supabase/profiles";
 import { AccountMenu } from "./AccountMenu";
 import { NotificationBell } from "./NotificationBell";
+import { SiteSwitcher } from "./SiteSwitcher";
 import { NavSearch } from "./NavSearch";
 import { MobileSearchSheet } from "./MobileSearchSheet";
 import { SEARCH_PAGE_INPUT_ID } from "../constants/search";
@@ -256,6 +260,8 @@ export const Navbar = ({ authPage = false }: NavbarProps = {}) => {
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const desktopSearchRef = useRef<HTMLInputElement>(null);
   const onSearchPage = useLocation().pathname === "/search";
+  const { mode } = useMediaMode();
+  const { noun } = MEDIA_COPY[mode];
 
   // Going somewhere (a result, See all, Back) closes the mobile search sheet;
   // the page rewriting its own query string doesn't (see useNavigationKey).
@@ -299,11 +305,16 @@ export const Navbar = ({ authPage = false }: NavbarProps = {}) => {
       state: { kind: "ready", to: "/entry/create" },
       icon: PenLineIcon,
     },
-    {
-      label: "Calendar",
-      state: { kind: "ready", to: "/calendar" },
-      icon: CalendarDaysIcon,
-    },
+    // Only anime airs on a schedule, so the manga site has no calendar.
+    ...(mode === "anime"
+      ? [
+          {
+            label: "Calendar",
+            state: { kind: "ready", to: "/calendar" },
+            icon: CalendarDaysIcon,
+          } satisfies NavItem,
+        ]
+      : []),
     {
       label: "Friends",
       state: friendsAndListState("/friends"),
@@ -371,23 +382,9 @@ export const Navbar = ({ authPage = false }: NavbarProps = {}) => {
             radius.pill
           )}
         >
-          {/* Left side of the navbar — the wordmark, always shown at full
-              brightness (the Feed pill item is what tracks "/"'s active
-              state now). */}
-          <Link
-            to="/"
-            aria-label="Issho home"
-            className={cn(
-              "max-w-full min-w-0 justify-self-start truncate rounded pl-2 font-mono text-base font-semibold",
-              "text-content transition sm:pl-2.5 sm:text-lg",
-              focusRing
-            )}
-          >
-            Issho
-            <span className="text-accent-line md:max-lg:hidden">
-              {profile?.username ? `.${profile.username}` : ""}
-            </span>
-          </Link>
+          {/* Left side of the navbar — the wordmark, which is also the
+              anime/manga site switch. The Feed pill item is the way home. */}
+          <SiteSwitcher />
 
           {/* Middle Column — labels unfurl on hover of the group, or when active */}
           <ul
@@ -418,7 +415,7 @@ export const Navbar = ({ authPage = false }: NavbarProps = {}) => {
                   setMobileOpen(false);
                   setMobileSearchOpen(true);
                 }}
-                aria-label="Search anime"
+                aria-label={`Search ${noun}`}
                 className={cn(
                   "flex h-9 w-9 cursor-pointer items-center justify-center md:hidden",
                   control.variant.secondaryTranslucent,
@@ -489,11 +486,14 @@ export const Navbar = ({ authPage = false }: NavbarProps = {}) => {
               )
             ) : (
               <div className="flex items-center gap-1 sm:gap-1.5">
+                {/* Phones have room for the wordmark or for both links, not
+                    all three, and neither does the md bar once the nav pill
+                    joins them. Sign Up's page links on to sign in. */}
                 <Link
                   to="/signin"
                   className={cn(
-                    "px-2.5 py-2 text-sm whitespace-nowrap text-content-muted",
-                    "transition hover:text-content sm:px-3",
+                    "hidden px-3 py-2 text-sm whitespace-nowrap text-content-muted",
+                    "transition hover:text-content sm:max-md:block lg:block",
                     radius.pill,
                     focusRing
                   )}
@@ -551,7 +551,8 @@ export const Navbar = ({ authPage = false }: NavbarProps = {}) => {
   );
 };
 
-/** The search sits just before this item (Calendar) in the desktop pill. */
+/** The search sits just before the third item (Calendar, or Friends on the
+ * manga site) in the desktop pill. */
 const SEARCH_SLOT = 2;
 
 const isTypingTarget = (target: EventTarget | null): boolean =>

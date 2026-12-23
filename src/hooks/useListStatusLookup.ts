@@ -11,6 +11,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "./useAuth";
 import {
+  USER_LIST_STALE_TIME,
   fetchUserListEntries,
   userListQueryKey,
 } from "../services/supabase/userLists";
@@ -25,9 +26,7 @@ export function useListStatusLookup(enabled = true) {
     queryKey: userListQueryKey(user?.id),
     queryFn: () => fetchUserListEntries(user!.id),
     enabled: enabled && !!user,
-    // Every list write invalidates this key, so opening the search needn't
-    // refetch the whole list each time just to colour a few badges.
-    staleTime: 5 * 60 * 1000,
+    staleTime: USER_LIST_STALE_TIME,
   });
 
   const lookup = useMemo(() => {

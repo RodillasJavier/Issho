@@ -3,10 +3,12 @@
  *
  * /calendar: this week's episodes (default) or a season's lineup, both from
  * AniList. The views mount only for a signed-in viewer, which is what keeps
- * signed-out visitors from ever querying AniList.
+ * signed-out visitors from ever querying AniList. Only anime airs, so the
+ * page belongs to the anime site and pulls the site along with it.
  */
 import { Link } from "react-router";
 import { useAuth } from "../hooks/useAuth";
+import { useSyncMediaMode } from "../hooks/useMediaMode";
 import { useUrlParam } from "../hooks/useUrlParam";
 import { SeasonLineup } from "../components/calendar/SeasonLineup";
 import { WeekSchedule } from "../components/calendar/WeekSchedule";
@@ -19,6 +21,7 @@ import { cn, control, text } from "../styles/tokens";
 export const CalendarPage = () => {
   const { user, initializing } = useAuth();
   const [view, setView] = useUrlParam("view", "week", isCalendarView);
+  useSyncMediaMode("anime");
 
   return (
     <div className="flex w-full flex-col gap-5">

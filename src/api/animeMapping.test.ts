@@ -172,3 +172,50 @@ describe("description stripping", () => {
     expect(strip("  A<br><br><br><br>B  ")).toBe("A\n\nB");
   });
 });
+
+describe("mapAniListToAnime — manga", () => {
+  const manga = makeMedia({
+    id: 30002,
+    idMal: 2,
+    type: "MANGA",
+    format: "MANGA",
+    chapters: 327,
+    volumes: 37,
+    countryOfOrigin: "JP",
+    status: "HIATUS",
+  });
+
+  it("files a MANGA entry under the manga site, with its print counts", () => {
+    const row = mapAniListToAnime(manga);
+
+    expect(row.media_type).toBe("manga");
+    expect(row.chapter_count).toBe(327);
+    expect(row.volume_count).toBe(37);
+    expect(row.country_of_origin).toBe("JP");
+    expect(row.episode_count).toBeNull();
+  });
+
+  it("links MyAnimeList's manga page, not the anime one", () => {
+    expect(mapAniListToAnime(manga).mal_url).toBe(
+      "https://myanimelist.net/manga/2"
+    );
+  });
+
+  it.each([
+    ["FINISHED", "Finished"],
+    ["RELEASING", "Publishing"],
+    ["NOT_YET_RELEASED", "Not Yet Published"],
+    ["CANCELLED", "Cancelled"],
+    ["HIATUS", "On Hiatus"],
+  ])("words %s as %s for something you read", (status, expected) => {
+    expect(mapAniListToAnime({ ...manga, status }).status).toBe(expected);
+  });
+
+  it("keeps anime as anime, with no print counts invented", () => {
+    const row = mapAniListToAnime(makeMedia({ id: 1 }));
+
+    expect(row.media_type).toBe("anime");
+    expect(row.chapter_count).toBeNull();
+    expect(row.volume_count).toBeNull();
+  });
+});

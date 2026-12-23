@@ -1,6 +1,6 @@
 /** src/utils/anime.test.ts */
 import { describe, expect, it } from "vitest";
-import { splitGenres } from "./anime";
+import { combinedGenres, splitGenres } from "./anime";
 
 describe("splitGenres", () => {
   it("splits a comma-separated list and trims each entry", () => {
@@ -20,5 +20,18 @@ describe("splitGenres", () => {
     expect(splitGenres(undefined)).toEqual([]);
     expect(splitGenres("")).toEqual([]);
     expect(splitGenres("   ")).toEqual([]);
+  });
+});
+
+describe("combinedGenres", () => {
+  it("merges genres without repeats, skipping missing anime", () => {
+    expect(
+      combinedGenres([
+        { genres: "Action, Drama" },
+        undefined,
+        { genres: null },
+        { genres: "Drama, Mystery" },
+      ])
+    ).toEqual(["Action", "Drama", "Mystery"]);
   });
 });

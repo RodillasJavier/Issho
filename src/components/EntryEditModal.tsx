@@ -16,12 +16,15 @@ import { Send, Trash2, X } from "lucide-react";
 import { ModalShell } from "./ModalShell";
 import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
 import { StatusOptionList } from "./StatusOptionList";
-import { RatingPicker } from "./RatingPicker";
+import { RatingStep } from "./RatingStep";
 import { REVIEW_MAX } from "../constants/listEntry";
-import type { AnimeStatus } from "../types/database.types";
+import type { AnimeStatus, MediaType } from "../types/database.types";
+import type { RateTarget } from "../utils/helpMeRate";
 
 // #region Types
 export interface EntryEditModalProps<TPostSaveProps extends object = object> {
+  /** The title's medium, for the status options' wording. */
+  media: MediaType;
   eyebrow: string;
   title: string;
   subtitle: string;
@@ -34,6 +37,8 @@ export interface EntryEditModalProps<TPostSaveProps extends object = object> {
   initialStatus: AnimeStatus;
   initialRating: number | null;
   initialReview: string | null;
+  /** What the rating step's "Help me rate" compares; omit to leave it out. */
+  rateTarget?: RateTarget;
   onUpdate: (updates: {
     status: AnimeStatus;
     rating: number | null;
@@ -57,6 +62,7 @@ export interface EntryEditModalProps<TPostSaveProps extends object = object> {
 
 // #region Component Logic
 export const EntryEditModal = <TPostSaveProps extends object = object>({
+  media,
   eyebrow,
   title,
   subtitle,
@@ -69,6 +75,7 @@ export const EntryEditModal = <TPostSaveProps extends object = object>({
   initialStatus,
   initialRating,
   initialReview,
+  rateTarget,
   onUpdate,
   onRemove,
   onInvalidate,
@@ -192,44 +199,23 @@ export const EntryEditModal = <TPostSaveProps extends object = object>({
               value={status}
               onChange={(next) => next && setStatus(next)}
               disabled={isBusy}
+              media={media}
             />
           </div>
         </section>
 
         {/* 02 Rating */}
         <section className="mt-8">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="font-mono text-xs font-semibold text-rose-400">
-                02{" "}
-                <span className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">
-                  Optional
-                </span>
-              </p>
-              <h3 className="mt-1 text-lg font-semibold text-white">
-                Your rating
-              </h3>
-            </div>
-            {rating != null && (
-              <button
-                type="button"
-                onClick={() => setRating(null)}
-                className="cursor-pointer text-sm text-zinc-500 transition-colors hover:text-zinc-200"
-              >
-                Clear
-              </button>
-            )}
-          </div>
-
-          <div className="mt-4">
-            <RatingPicker
-              value={rating}
-              onChange={setRating}
-              hint={ratingHint}
-              dialBackgroundClass="bg-neutral-900"
-              disabled={isBusy}
-            />
-          </div>
+          <RatingStep
+            value={rating}
+            onChange={setRating}
+            hint={ratingHint}
+            stepNumber="02"
+            headingLevel="h3"
+            dialBackgroundClass="bg-neutral-900"
+            rateTarget={rateTarget}
+            disabled={isBusy}
+          />
         </section>
 
         {/* 03 Thoughts */}

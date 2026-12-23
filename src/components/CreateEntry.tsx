@@ -1,11 +1,15 @@
 /**
  * src/components/CreateEntry.tsx
  *
- * The Create Entry composer: pick an anime (search or from your lists), choose
+ * The Create Entry composer: pick a title (search or from your lists), choose
  * whether the entry is about a single season or the whole series, set a
  * one-click status and 1–10 rating, and write optional thoughts. Publishing
  * updates the matching list (per-season or series-level) and, when there's a
  * status or review, posts a feed entry.
+ *
+ * The picker offers the current site's titles only — anime on the anime
+ * site, manga on the manga site. Manga is flat, so it never shows the
+ * season/series choice.
  */
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,23 +19,32 @@ import supabase from "../supabase-client";
 import { useAnimeCatalog } from "../hooks/useAnimeCatalog";
 import { useAuth } from "../hooks/useAuth";
 import { useFranchiseMembers } from "../hooks/useFranchiseMembers";
+import { useMediaMode, useSyncMediaMode } from "../hooks/useMediaMode";
+import { ANIME_STATUSES, statusLabel } from "../constants/animeStatus";
+import { MEDIA_COPY } from "../constants/mediaCopy";
 import { StatusOptionList } from "./StatusOptionList";
-import { RatingPicker } from "./RatingPicker";
+import { RatingStep } from "./RatingStep";
 import { SeasonsCompletedPrompt } from "./SeasonsCompletedPrompt";
 import { REVIEW_MAX } from "../constants/listEntry";
-import { fetchAnime } from "../services/supabase/anime";
+import { fetchAnime, ofMediaType } from "../services/supabase/anime";
 import {
   getUserAnimeEntry,
-  fetchAllUserAnimeEntries,
   addUserAnimeEntryListOnly,
   updateUserAnimeEntryFields,
 } from "../services/supabase/userAnimeList";
+import {
+  USER_LIST_STALE_TIME,
+  fetchUserListEntries,
+  listInvalidationKeys,
+  userListQueryKey,
+} from "../services/supabase/userLists";
 import {
   getUserFranchiseEntry,
   addUserFranchiseEntry,
   updateUserFranchiseEntry,
 } from "../services/supabase/userFranchiseList";
 import { franchiseDisplayTitle, franchiseRootMember } from "../utils/franchise";
+import { toRateTarget } from "../utils/helpMeRate";
 
 // #region Types & Constants
 import type { Anime, AnimeStatus } from "../types/database.types";
@@ -50,12 +63,10 @@ interface PublishInput {
 
 const PICKER_LIMIT = 10;
 
-const LIST_TABS: { value: AnimeStatus; label: string }[] = [
-  { value: "not_started", label: "To watch" },
-  { value: "watching", label: "Watching" },
-  { value: "completed", label: "Completed" },
-  { value: "dropped", label: "Dropped" },
-];
+// "To Watch" → "To watch": the tabs are sentence case, the shared labels
+// title case.
+const toSentenceCase = (label: string): string =>
+  label.charAt(0) + label.slice(1).toLowerCase();
 // #endregion
 
 // #region Data
@@ -176,6 +187,8 @@ const publishEntry = async (input: PublishInput, userId: string) => {
 // #region Component
 export const CreateEntry = () => {
   const { user } = useAuth();
+  const { mode } = useMediaMode();
+  const copy = MEDIA_COPY[mode];
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
@@ -222,6 +235,24 @@ export const CreateEntry = () => {
     prefillFranchiseKey != null && prefillPending ? prefillFranchiseKey : null
   );
 
+  // "Create an entry" on a manga page opens the composer on the manga site,
+  // and a series link opens it on the anime site.
+  useSyncMediaMode(
+    prefillAnime?.media_type ??
+      (prefillFranchiseKey != null ? "anime" : undefined)
+  );
+
+  // Switching site with a title already picked would leave (say) a manga
+  // selected on the anime site; drop it. Only on an actual switch — a prefill
+  // lands a beat before the sync above moves the site to match it.
+  const [seenMode, setSeenMode] = useState(mode);
+  if (mode !== seenMode) {
+    setSeenMode(mode);
+    if (selectedAnime && selectedAnime.media_type !== mode) {
+      setSelectedAnime(null);
+    }
+  }
+
   // Adjusting state during render (not in an effect) so the prefill lands on
   // the same commit its data arrives in, per React's "adjusting state when a
   // prop changes" pattern — guarded by appliedPrefillKey so it fires once.
@@ -242,9 +273,10 @@ export const CreateEntry = () => {
   const { data: allAnime } = useAnimeCatalog();
 
   const { data: userList } = useQuery({
-    queryKey: ["userAnimeList", user?.id, "all"],
-    queryFn: () => fetchAllUserAnimeEntries(user!.id),
+    queryKey: userListQueryKey(user?.id),
+    queryFn: () => fetchUserListEntries(user!.id),
     enabled: !!user,
+    staleTime: USER_LIST_STALE_TIME,
   });
 
   const { franchiseMembers, isMultiEntryFranchise } = useFranchiseMembers(
@@ -265,6 +297,16 @@ export const CreateEntry = () => {
     ? (seriesTitle ?? selectedAnime?.name)
     : selectedAnime?.name;
 
+  const rateTarget =
+    selectedAnime &&
+    toRateTarget(
+      isFranchiseScope && selectedAnime.franchise_key != null
+        ? { kind: "franchise", franchise_key: selectedAnime.franchise_key }
+        : { kind: "anime", anime_id: selectedAnime.id },
+      displayTitle ?? selectedAnime.name,
+      isFranchiseScope ? (franchiseMembers ?? []) : [selectedAnime]
+    );
+
   // The picker searches within the selected list, or the whole catalogue when
   // no list tab is active. Capped so long watch lists / large catalogues stay
   // scannable — searching narrows things down.
@@ -277,21 +319,23 @@ export const CreateEntry = () => {
 
     const source = activeTab
       ? (userList ?? [])
+          .filter((entry) => entry.kind === "anime")
           .filter((entry) => entry.status === activeTab && entry.anime)
           .map((entry) => entry.anime as Anime)
       : (allAnime ?? []);
 
-    const matched = source.filter(matches);
+    // Both sources span both sites; the picker offers this one's titles.
+    const matched = ofMediaType(source, mode).filter(matches);
     return {
       items: matched.slice(0, PICKER_LIMIT),
       hasMore: matched.length > PICKER_LIMIT,
     };
-  }, [activeTab, search, userList, allAnime]);
+  }, [activeTab, search, userList, allAnime, mode]);
 
   const { mutate, isPending, isError, error } = useMutation({
     mutationFn: () => {
       if (!user) throw new Error("User not authenticated");
-      if (!selectedAnime) throw new Error("No anime selected");
+      if (!selectedAnime) throw new Error("Nothing selected");
       return publishEntry(
         {
           anime: selectedAnime,
@@ -305,13 +349,17 @@ export const CreateEntry = () => {
         user.id
       );
     },
+    // Even on failure: the list row is written before the feed post, so it
+    // may have been saved when the post wasn't.
+    onSettled: () => {
+      listInvalidationKeys(user?.id).forEach((queryKey) =>
+        queryClient.invalidateQueries({ queryKey })
+      );
+    },
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ["entries"] });
       queryClient.invalidateQueries({ queryKey: ["animeEntries"] });
       queryClient.invalidateQueries({ queryKey: ["franchiseEntries"] });
-      queryClient.invalidateQueries({ queryKey: ["userAnimeList"] });
-      queryClient.invalidateQueries({ queryKey: ["userFranchiseList"] });
-      queryClient.invalidateQueries({ queryKey: ["userList"] });
 
       // Ask about sweeping the seasons before leaving — navigating first would
       // unmount the prompt, and the transition is only offered once.
@@ -334,10 +382,10 @@ export const CreateEntry = () => {
 
   // #region Render
   return (
-    <div className="grid w-full gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
+    <div className="grid w-full grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
       {/* Left column */}
       <div className="flex flex-col gap-10">
-        {/* 01 Pick an anime */}
+        {/* 01 Pick a title */}
         <section>
           <div className="flex items-end justify-between">
             <div>
@@ -345,14 +393,14 @@ export const CreateEntry = () => {
                 01
               </p>
               <h2 className="mt-1 text-2xl font-semibold text-white">
-                Pick an anime
+                Pick {copy.aNoun}
               </h2>
             </div>
             <Link
               to="/search"
               className="text-sm text-zinc-500 transition-colors hover:text-zinc-200"
             >
-              Browse all anime
+              Browse all {copy.noun}
             </Link>
           </div>
 
@@ -369,31 +417,29 @@ export const CreateEntry = () => {
             <div className="mt-4">
               <label className="flex items-center gap-3 rounded-xl border border-zinc-800 bg-[#101014] px-4 py-3 focus-within:border-rose-400/60">
                 <Search aria-hidden className="size-5 shrink-0 text-zinc-500" />
-                <span className="sr-only">Search anime</span>
+                <span className="sr-only">Search {copy.noun}</span>
                 <input
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search by title, season, or alternate name"
+                  placeholder={copy.pickerPlaceholder}
                   className="min-w-0 flex-1 bg-transparent text-sm text-zinc-100 outline-none placeholder:text-zinc-600"
                 />
               </label>
 
               <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-zinc-800">
-                {LIST_TABS.map((tab) => (
+                {ANIME_STATUSES.map((tab) => (
                   <button
-                    key={tab.value}
+                    key={tab}
                     type="button"
-                    onClick={() =>
-                      setActiveTab(activeTab === tab.value ? null : tab.value)
-                    }
+                    onClick={() => setActiveTab(activeTab === tab ? null : tab)}
                     className={`-mb-px cursor-pointer border-b-2 pb-2 text-sm font-medium transition-colors ${
-                      activeTab === tab.value
+                      activeTab === tab
                         ? "border-rose-400 text-rose-300"
                         : "border-transparent text-zinc-500 hover:text-zinc-300"
                     }`}
                   >
-                    {tab.label}
+                    {toSentenceCase(statusLabel(tab, mode))}
                   </button>
                 ))}
                 <span className="ml-auto pb-2 font-mono text-[10px] uppercase tracking-[0.14em] text-zinc-600">
@@ -426,7 +472,7 @@ export const CreateEntry = () => {
                       <>
                         No matches. Try{" "}
                         <Link to="/search" className="text-rose-300 underline">
-                          Browse all anime
+                          Browse all {copy.noun}
                         </Link>{" "}
                         to add it.
                       </>
@@ -470,39 +516,26 @@ export const CreateEntry = () => {
           </h2>
 
           <div className="mt-4">
-            <StatusOptionList value={status} onChange={setStatus} clearable />
+            <StatusOptionList
+              value={status}
+              onChange={setStatus}
+              clearable
+              media={selectedAnime?.media_type ?? mode}
+            />
           </div>
         </section>
 
         {/* Rating */}
         <section className="rounded-xl border border-zinc-800 bg-[#0c0c0f] p-5">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
-                Optional
-              </p>
-              <h2 className="mt-1 text-xl font-semibold text-white">
-                Your rating
-              </h2>
-            </div>
-            {rating != null && (
-              <button
-                type="button"
-                onClick={() => setRating(null)}
-                className="cursor-pointer text-sm text-zinc-500 transition-colors hover:text-zinc-200"
-              >
-                Clear
-              </button>
-            )}
-          </div>
-
-          <div className="mt-4">
-            <RatingPicker
-              value={rating}
-              onChange={setRating}
-              hint="Tap a score. You can still share an entry without one."
-            />
-          </div>
+          <RatingStep
+            // A comparison in progress is about one anime at one level.
+            key={`${selectedAnime?.id}:${isFranchiseScope}`}
+            value={rating}
+            onChange={setRating}
+            hint="Tap a score. You can still share an entry without one."
+            headingLevel="h2"
+            rateTarget={rateTarget ?? undefined}
+          />
         </section>
 
         <div>

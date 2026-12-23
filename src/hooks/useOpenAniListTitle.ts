@@ -2,14 +2,15 @@
  * src/hooks/useOpenAniListTitle.ts
  *
  * Opens an AniList title Issho has no page for yet: imports it first (the
- * same idempotent upsert as adding it to a list), then goes to the new anime
- * page. Shared by the search suggestions and the calendar.
+ * same idempotent upsert as adding it to a list), then goes to the new
+ * title's page. Shared by the search suggestions and the calendar.
  */
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { importAnimeFromAniList } from "../api/animeImport";
 import { animeCatalogQueryKey } from "../services/supabase/anime";
+import { animeDetailPath } from "../utils/anime";
 
 /**
  * @param active whether the surface the titles live in is still open. An
@@ -80,7 +81,7 @@ export function useOpenAniListTitle(active = true, place = "") {
       // but taking them there would be a surprise.
       if (!activeRef.current || !isLatest() || !isSamePlace()) return;
       onOpened?.();
-      navigate(`/anime/${anime.id}`);
+      navigate(animeDetailPath(anime));
     } catch (error) {
       console.error("Error importing anime from AniList:", error);
       if (isLatest() && isSamePlace()) {

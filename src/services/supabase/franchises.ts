@@ -27,6 +27,27 @@ export const fetchFranchises = async (
 };
 
 /**
+ * Fetch several franchises' genres in one round trip. The `franchises` view
+ * doesn't carry them, so they come off the member rows.
+ *
+ * @param franchiseKeys shared franchise keys (AniList ids of the chain roots)
+ * @returns one row per member anime
+ */
+export const fetchFranchiseGenres = async (
+  franchiseKeys: number[]
+): Promise<Pick<Anime, "franchise_key" | "genres">[]> => {
+  if (franchiseKeys.length === 0) return [];
+
+  const { data, error } = await supabase
+    .from("anime")
+    .select("franchise_key, genres")
+    .in("franchise_key", franchiseKeys);
+
+  if (error) throw new Error(error.message);
+  return data ?? [];
+};
+
+/**
  * Fetch all anime rows sharing a franchise key, ordered chronologically.
  *
  * @param franchiseKey shared franchise key (AniList id of the backbone root)

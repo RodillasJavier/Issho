@@ -24,7 +24,25 @@ export const SEED = {
   bobEntry: "Bob thinks season one holds up.",
   bobEntryId: "ccccccc1-0000-0000-0000-000000000001",
   carolEntry: "Carol on the standalone film. Alice must never see this.",
+  manga: "Test Manga",
+  manhwa: "Test Manhwa",
+  bobMangaEntry: "Bob is reading the test manga.",
 } as const;
+
+/**
+ * Flip between the two sites from the navbar wordmark, and wait until the
+ * wordmark agrees. The choice is kept in localStorage, so it holds for the
+ * rest of the page's browser context.
+ */
+export const switchSite = async (page: Page, site: "anime" | "manga") => {
+  await page.getByRole("button", { name: /Switch site$/ }).click();
+  await page
+    .getByRole("menuitemradio", { name: new RegExp(`Issho\\.${site}`) })
+    .click();
+  await expect(
+    page.getByRole("button", { name: `Issho ${site}. Switch site` })
+  ).toBeVisible();
+};
 
 /** Sign in through the real form, and wait until the app agrees. */
 export const signIn = async (page: Page, user: keyof typeof USERS) => {

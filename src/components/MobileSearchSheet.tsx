@@ -15,6 +15,8 @@ import { SearchPill } from "./SearchPill";
 import { SearchSuggestions } from "./SearchSuggestions";
 import { useSearchCombobox } from "../hooks/useSearchCombobox";
 import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
+import { useMediaMode } from "../hooks/useMediaMode";
+import { MEDIA_COPY } from "../constants/mediaCopy";
 import { cn, focusRing } from "../styles/tokens";
 import { isComposingKey } from "../utils/keyboard";
 
@@ -57,12 +59,13 @@ export const MobileSearchSheet = ({ onClose }: { onClose: () => void }) => {
   };
 
   const trimmed = model.search.trimmedQuery;
+  const { noun } = MEDIA_COPY[useMediaMode().mode];
 
   return createPortal(
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Search anime"
+      aria-label={`Search ${noun}`}
       // Esc closes from anywhere in the sheet — a row's Add, Cancel, a chip.
       onKeyDown={(event) => {
         if (event.key === "Escape" && !isComposingKey(event)) onClose();

@@ -4,6 +4,7 @@
  * Client-side grouping of anime rows by franchise_key for the display layer.
  */
 import type { Anime, UserAnimeEntry } from "../types/database.types";
+import { animeDetailPath } from "./anime";
 
 // #region Types
 export interface FranchiseGroup {
@@ -80,13 +81,13 @@ export const franchiseRootMember = (
 
 /**
  * Where a franchise group opens: multi-member series their series page,
- * standalone titles their anime page. Shared by every card and search row
+ * standalone titles (every manga included) their own detail page. Shared by every card and search row
  * that links a group, so they can't disagree about the destination.
  */
 export const groupHref = (group: FranchiseGroup): string =>
   group.members.length > 1 && group.franchiseKey != null
     ? `/series/${group.franchiseKey}`
-    : `/anime/${group.members[0].id}`;
+    : animeDetailPath(group.members[0]);
 
 /** A group's headline: the series title, or a standalone title's own name. */
 export const groupTitle = (group: FranchiseGroup): string =>

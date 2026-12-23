@@ -12,12 +12,15 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "./useAuth";
 import { useAnimeSearch } from "./useAnimeSearch";
+import { useMediaMode } from "./useMediaMode";
 import { useListStatusLookup } from "./useListStatusLookup";
 import { useRecentSearches } from "./useRecentSearches";
 import {
   entriesQueryKey,
   fetchEntriesWithCounts,
 } from "../services/supabase/entries";
+import { animeDetailPath } from "../utils/anime";
+import { entriesForMedia } from "../utils/entryDisplay";
 import { groupHref, groupTitle } from "../utils/franchise";
 import {
   buzzSuggestions,
@@ -46,6 +49,7 @@ export function useSearchSuggestions({
   enabled: boolean;
 }) {
   const { user } = useAuth();
+  const { mode } = useMediaMode();
   const search = useAnimeSearch({ query, settledQuery, enabled });
   const { statusOfAnime, statusOfGroup } = useListStatusLookup(enabled);
   const { recent, remember } = useRecentSearches();
@@ -63,7 +67,9 @@ export function useSearchSuggestions({
 
   const buzz = useMemo<BuzzSuggestion[]>(() => {
     if (!user || !entries) return [];
-    return buzzSuggestions(entries, user.id, (anime) => {
+    // The feed fetch spans both sites; only this one's titles are buzzing here.
+    const siteEntries = entriesForMedia(entries, mode);
+    return buzzSuggestions(siteEntries, user.id, (anime) => {
       const group = search.groupByAnimeId.get(anime.id);
       return group
         ? {
@@ -74,12 +80,19 @@ export function useSearchSuggestions({
           }
         : {
             title: anime.name,
-            href: `/anime/${anime.id}`,
+            href: animeDetailPath(anime),
             coverUrl: anime.cover_image_url,
             status: statusOfAnime(anime.id),
           };
     });
-  }, [user, entries, search.groupByAnimeId, statusOfGroup, statusOfAnime]);
+  }, [
+    user,
+    entries,
+    mode,
+    search.groupByAnimeId,
+    statusOfGroup,
+    statusOfAnime,
+  ]);
 
   const local = useMemo<LocalSuggestion[]>(
     () =>

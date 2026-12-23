@@ -6,7 +6,8 @@
  * identical rather than merely similar.
  */
 import { STATUS_OPTIONS } from "../constants/animeStatus";
-import type { AnimeStatus } from "../types/database.types";
+import { MEDIA_COPY } from "../constants/mediaCopy";
+import type { AnimeStatus, MediaType } from "../types/database.types";
 
 // #region Types
 interface StatusOptionListProps {
@@ -18,6 +19,8 @@ interface StatusOptionListProps {
    */
   clearable?: boolean;
   disabled?: boolean;
+  /** Picks the wording: "Watching" on an anime, "Reading" on a manga. */
+  media: MediaType;
 }
 // #endregion Types
 
@@ -27,9 +30,14 @@ export const StatusOptionList = ({
   onChange,
   clearable = false,
   disabled = false,
+  media,
 }: StatusOptionListProps) => (
-  <div role="radiogroup" aria-label="Watch status" className="space-y-2">
-    {STATUS_OPTIONS.map((option) => {
+  <div
+    role="radiogroup"
+    aria-label={MEDIA_COPY[media].statusGroupLabel}
+    className="space-y-2"
+  >
+    {STATUS_OPTIONS[media].map((option) => {
       const active = value === option.value;
       const Icon = option.icon;
       return (

@@ -60,6 +60,9 @@ export const makeMedia = (
   coverImage: { extraLarge: null, large: null },
   bannerImage: null,
   episodes: null,
+  chapters: null,
+  volumes: null,
+  countryOfOrigin: null,
   genres: [],
   status: null,
   seasonYear: null,
@@ -138,6 +141,10 @@ export const makeAnime = (overrides: Partial<Anime> = {}): Anime => ({
   franchise_key: null,
   franchise_title: null,
   banner_image_url: null,
+  media_type: "anime",
+  chapter_count: null,
+  volume_count: null,
+  country_of_origin: null,
   ...overrides,
 });
 

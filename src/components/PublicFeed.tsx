@@ -16,6 +16,7 @@ import { EmptyFeedState } from "./EntryList";
 import { FeaturedEntry } from "./FeaturedEntry";
 import { FeedSkeleton } from "./FeedSkeleton";
 import { useFeedView } from "../hooks/useFeedView";
+import { useMediaMode } from "../hooks/useMediaMode";
 import {
   fetchPublicFeed,
   publicEntriesQueryKey,
@@ -25,13 +26,14 @@ const FEATURED_COUNT = 5;
 
 export const PublicFeed = () => {
   const [view, setView] = useFeedView();
+  const { mode } = useMediaMode();
   const {
     data: entries,
     error,
     isLoading,
   } = useQuery({
-    queryKey: publicEntriesQueryKey,
-    queryFn: fetchPublicFeed,
+    queryKey: publicEntriesQueryKey(mode),
+    queryFn: () => fetchPublicFeed(mode),
   });
 
   if (isLoading) {

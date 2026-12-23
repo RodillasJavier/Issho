@@ -102,5 +102,5 @@ export const renderWithProviders = (
     ui
   );
 
-  return { ...render(element, { wrapper }), location };
+  return { ...render(element, { wrapper }), location, queryClient };
 };

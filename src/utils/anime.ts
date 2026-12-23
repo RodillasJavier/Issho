@@ -17,3 +17,14 @@ export const splitGenres = (genres: string | null | undefined): string[] =>
 export const combinedGenres = (
   anime: (Pick<Anime, "genres"> | undefined)[]
 ): string[] => [...new Set(anime.flatMap((a) => splitGenres(a?.genres)))];
+
+/** "1 ep", "12 eps", or null when the count isn't known. */
+export const episodesLabel = (
+  episodes: number | null | undefined
+): string | null =>
+  episodes ? `${episodes} ${episodes === 1 ? "ep" : "eps"}` : null;
+
+/** A " · "-separated meta line, skipping whatever is missing. */
+export const joinMeta = (
+  parts: (string | number | null | undefined)[]
+): string => parts.filter((part) => part != null && part !== "").join(" · ");

@@ -5,10 +5,20 @@
  * Documentation: https://docs.anilist.co/
  */
 const ANILIST_ENDPOINT = "https://graphql.anilist.co";
-// AniList allows 90 req/min plus a burst limiter; ~50/min sustained is the safe rate
-const RATE_LIMIT_DELAY = 1200;
+// AniList currently allows 30 points a minute per visitor (90 when it isn't
+// degraded) and charges per `Page`, not per request: three aliased pages in
+// one query cost 3. Stay just under the lower figure.
+const BUDGET_WINDOW_MS = 60_000;
+const BUDGET_POINTS = 28;
+/** AniList's own cap on `perPage`. */
+const MAX_PER_PAGE = 50;
+/** Backstop so a `hasNextPage` that never turns false can't loop forever. */
+const MAX_PAGES = 10;
 
-let lastRequestTime = 0;
+/** When each point of the current window was spent, oldest first. */
+let spent: number[] = [];
+/** End of the wait AniList asked for with its last 429. */
+let blockedUntil = 0;
 
 // #region Types
 export type MediaRelationType =
@@ -68,6 +78,43 @@ export interface AniListMedia {
   };
 }
 
+export type AniListSeason = "WINTER" | "SPRING" | "SUMMER" | "FALL";
+
+/** The light shape the calendar lists: no description, genres or banner. */
+export interface AniListCalendarMedia {
+  id: number;
+  format: string | null;
+  title: {
+    romaji: string | null;
+    english: string | null;
+  };
+  coverImage: {
+    large: string | null;
+  };
+  episodes: number | null;
+  status: string | null;
+  averageScore: number | null;
+  popularity: number | null;
+  trending: number | null;
+  isAdult: boolean;
+  nextAiringEpisode: { airingAt: number; episode: number } | null;
+}
+
+/** One episode on the airing schedule. `airingAt` is in epoch seconds. */
+export interface AniListAiringEpisode {
+  id: number;
+  airingAt: number;
+  episode: number;
+  media: AniListCalendarMedia & {
+    relations: {
+      edges: Array<{
+        relationType: MediaRelationType;
+        node: { id: number };
+      }>;
+    };
+  };
+}
+
 /** AniList returned 403 — the API is temporarily disabled under load */
 export class AniListDisabledError extends Error {
   constructor() {
@@ -76,7 +123,10 @@ export class AniListDisabledError extends Error {
   }
 }
 
-/** AniList returned 429 — retry after `retryAfterSec` seconds */
+/**
+ * Out of AniList requests for now: either it returned 429, or this client's
+ * own budget is spent and sending would earn one. Retry after `retryAfterSec`.
+ */
 export class AniListRateLimitError extends Error {
   retryAfterSec: number;
 
@@ -131,38 +181,75 @@ query Search($search: String, $perPage: Int) {
   }
 }
 ${CORE_FRAGMENT}`;
+
+const CALENDAR_FRAGMENT = `
+fragment Calendar on Media {
+  id
+  format
+  title { romaji english }
+  coverImage { large }
+  episodes
+  status
+  averageScore
+  popularity
+  trending
+  isAdult
+  nextAiringEpisode { airingAt episode }
+}`;
+
+// airingAt_greater / airingAt_lesser are both exclusive. ID breaks ties: many
+// episodes share a time, and pages could otherwise repeat or skip one.
+const SCHEDULE_SELECTION = `
+airingSchedules(airingAt_greater: $after, airingAt_lesser: $before, sort: [TIME, ID]) {
+  id
+  airingAt
+  episode
+  media {
+    ...Calendar
+    relations { edges { relationType node { id } } }
+  }
+}`;
+
+const SEASON_SELECTION = `
+media(type: ANIME, isAdult: false, season: $season, seasonYear: $year, sort: ID) {
+  ...Calendar
+}`;
 // #endregion Queries
 
 // #region Fetch Helpers
 
 /**
- * Helper to respect rate limiting
+ * Spend `cost` points of the rolling one-minute budget, or throw
+ * `AniListRateLimitError` with how long until there's room. Failing rather
+ * than waiting here keeps one behaviour for "too many requests": `withRetry`
+ * sleeps it out, and queries can tell the viewer why they're waiting.
  */
-const rateLimit = async () => {
+const spendBudget = (cost: number) => {
   const now = Date.now();
-  const timeSinceLastRequest = now - lastRequestTime;
+  spent = spent.filter((at) => now - at < BUDGET_WINDOW_MS);
 
-  if (timeSinceLastRequest < RATE_LIMIT_DELAY) {
-    await new Promise((resolve) =>
-      setTimeout(resolve, RATE_LIMIT_DELAY - timeSinceLastRequest)
-    );
-  }
+  const excess = spent.length + cost - BUDGET_POINTS;
+  const roomAt = excess > 0 ? spent[excess - 1] + BUDGET_WINDOW_MS : now;
+  const waitMs = Math.max(roomAt, blockedUntil) - now;
+  if (waitMs > 0) throw new AniListRateLimitError(Math.ceil(waitMs / 1000));
 
-  lastRequestTime = Date.now();
+  for (let point = 0; point < cost; point += 1) spent.push(now);
 };
 
 /**
- * POST a GraphQL query to AniList with rate limiting
+ * POST a GraphQL query to AniList, within the request budget
  *
  * @param query GraphQL query string
  * @param variables Query variables
+ * @param cost Points AniList charges for it: one per `Page`/`Media` it asks for
  * @returns Promise resolving to the `data` payload
  */
 export const anilist = async <T>(
   query: string,
-  variables: Record<string, unknown>
+  variables: Record<string, unknown>,
+  cost: number = 1
 ): Promise<T> => {
-  await rateLimit();
+  spendBudget(cost);
   const response = await fetch(ANILIST_ENDPOINT, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -171,6 +258,8 @@ export const anilist = async <T>(
 
   if (response.status === 429) {
     const retry = Number(response.headers.get("Retry-After") ?? "60");
+    // Holds back every other caller too, not just the one that hit it.
+    blockedUntil = Date.now() + retry * 1000;
     throw new AniListRateLimitError(retry);
   }
   if (response.status === 403) {
@@ -213,6 +302,57 @@ export const withRetry = async <T>(fn: () => Promise<T>): Promise<T> => {
       throw e;
     }
   }
+};
+
+/**
+ * Fetch every page of a paginated selection. The first `initialPages` go in
+ * one aliased request (the usual size, so the common case is one round trip);
+ * any after that are fetched one at a time while there are more.
+ *
+ * Goes by `hasNextPage`: `pageInfo.total` isn't reliable.
+ *
+ * @param declarations GraphQL variable declarations, e.g. "$year: Int"
+ * @param selection What to select inside each `Page`
+ * @param variables Values for the declared variables
+ * @param initialPages How many pages to ask for up front
+ * @returns the pages' contents, in order
+ */
+const fetchPages = async <T>(
+  declarations: string,
+  selection: string,
+  variables: Record<string, unknown>,
+  initialPages: number
+): Promise<T[]> => {
+  type Page = T & { pageInfo: { hasNextPage: boolean } };
+  const pages: Page[] = [];
+
+  const fetchNext = async (count: number) => {
+    const aliases = Array.from({ length: count }, (_, index) => {
+      const page = pages.length + index + 1;
+      return `p${page}: Page(page: ${page}, perPage: ${MAX_PER_PAGE}) {
+  pageInfo { hasNextPage }
+  ${selection}
+}`;
+    });
+    const data = await anilist<Record<string, Page>>(
+      `query (${declarations}) {\n${aliases.join("\n")}\n}\n${CALENDAR_FRAGMENT}`,
+      variables,
+      count
+    );
+    for (let index = 0; index < count; index += 1) {
+      pages.push(data[`p${pages.length + 1}`]);
+    }
+  };
+
+  await fetchNext(initialPages);
+  while (
+    pages[pages.length - 1].pageInfo.hasNextPage &&
+    pages.length < MAX_PAGES
+  ) {
+    // Waits out a rate limit here, rather than paying for every page again.
+    await withRetry(() => fetchNext(1));
+  }
+  return pages;
 };
 
 // #endregion Fetch Helpers
@@ -265,6 +405,47 @@ export const getAnimeByMalId = async (
     malId,
   });
   return data.Media;
+};
+
+/**
+ * Every episode airing in a time range, soonest first. Adult titles are
+ * dropped here because the schedule query has no filter for them.
+ *
+ * @param from Start of the range in epoch seconds, inclusive
+ * @param to End of the range in epoch seconds, exclusive
+ */
+export const fetchAiringSchedule = async (
+  from: number,
+  to: number
+): Promise<AniListAiringEpisode[]> => {
+  const pages = await fetchPages<{ airingSchedules: AniListAiringEpisode[] }>(
+    "$after: Int, $before: Int",
+    SCHEDULE_SELECTION,
+    { after: from - 1, before: to },
+    3
+  );
+  return pages
+    .flatMap((page) => page.airingSchedules)
+    .filter((episode) => !episode.media.isAdult);
+};
+
+/**
+ * Every title that premieres in a season (adult content excluded), unsorted.
+ *
+ * @param season Season of the year
+ * @param year Four-digit year
+ */
+export const fetchSeason = async (
+  season: AniListSeason,
+  year: number
+): Promise<AniListCalendarMedia[]> => {
+  const pages = await fetchPages<{ media: AniListCalendarMedia[] }>(
+    "$season: MediaSeason, $year: Int",
+    SEASON_SELECTION,
+    { season, year },
+    3
+  );
+  return pages.flatMap((page) => page.media);
 };
 
 // #endregion API Functions

@@ -36,8 +36,9 @@ const stripHtml = (html: string): string =>
  * the import mapping and every pre-import display (search rows, cards), so a
  * result is called the same thing before and after it's imported.
  */
-export const anilistDisplayTitle = (media: AniListMedia): string | null =>
-  media.title.english ?? media.title.romaji;
+export const anilistDisplayTitle = (media: {
+  title: Pick<AniListMedia["title"], "english" | "romaji">;
+}): string | null => media.title.english ?? media.title.romaji;
 
 /**
  * Convert AniList media to our database format. Prefers English titles when

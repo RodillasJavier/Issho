@@ -7,6 +7,7 @@
  * not a filter, and is styled apart to say so.
  */
 import type { AnimeListFilter } from "../constants/animeStatus";
+import { ScoreText } from "./ScoreText";
 
 // #region Types
 interface AnimeListStatsProps {
@@ -16,7 +17,8 @@ interface AnimeListStatsProps {
     completed: number;
     notStarted: number;
     dropped: number;
-    avgRating: string;
+    /** Mean canonical score, or null when nothing is rated. */
+    avgScore: number | null;
   };
   activeFilter: AnimeListFilter;
   onFilterChange: (filter: AnimeListFilter) => void;
@@ -104,7 +106,11 @@ export const AnimeListStats = ({
       {/* A readout, not a filter — hence the different treatment. */}
       <div className="flex flex-col items-center justify-center rounded-lg border border-rose-500/30 bg-gradient-to-br from-rose-500/10 to-purple-500/10 px-2 py-3.5">
         <span className="bg-gradient-to-r from-rose-400 to-purple-400 bg-clip-text text-2xl leading-none font-bold text-transparent">
-          {stats.avgRating}
+          {stats.avgScore == null ? (
+            "N/A"
+          ) : (
+            <ScoreText score={stats.avgScore} average showMax={false} />
+          )}
         </span>
         <span className="mt-1.5 text-center font-mono text-[10px] tracking-[0.14em] text-zinc-500 uppercase">
           Avg Rating

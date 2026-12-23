@@ -21,6 +21,7 @@ import {
   type Entry,
   type PublicEntry,
 } from "../types/database.types";
+import { ScoreText } from "./ScoreText";
 
 interface FeaturedEntryProps {
   entries: (Entry | PublicEntry)[];
@@ -119,10 +120,10 @@ export const FeaturedEntry = ({ entries }: FeaturedEntryProps) => {
           </span>
         </div>
 
-        {entry.rating_value && (
+        {entry.score_value && (
           <div className="mt-8 flex items-center gap-2 text-sm font-medium text-yellow-400">
             <Star className="size-4 fill-current" />
-            {entry.rating_value}/10
+            <ScoreText score={entry.score_value} />
           </div>
         )}
 

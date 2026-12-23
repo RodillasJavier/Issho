@@ -30,7 +30,7 @@ const entryRow = (overrides: Partial<Entry> = {}): Entry => ({
   anime_id: "anime-1",
   entry_type: "review",
   user_id: AUTHOR_ID,
-  rating_value: 8,
+  score_value: 80,
   status_value: "completed",
   franchise_key: null,
   likes_count: 0,
@@ -42,6 +42,7 @@ const entryRow = (overrides: Partial<Entry> = {}): Entry => ({
     username: "bob",
     bio: null,
     avatar_url: null,
+    rating_scale: "point_10",
     created_at: "2026-01-01T00:00:00.000Z",
     updated_at: "2026-01-01T00:00:00.000Z",
   },
@@ -55,7 +56,7 @@ const listRow = (overrides: Partial<UserAnimeEntry> = {}): UserAnimeEntry => ({
   user_id: AUTHOR_ID,
   anime_id: "anime-1",
   status: "watching",
-  rating: 6,
+  score: 60,
   review: null,
   ...overrides,
 });
@@ -139,7 +140,7 @@ describe("EntryDetail author's take", () => {
     expect(card).not.toHaveTextContent("8");
     expect(card).not.toHaveTextContent("Completed");
 
-    answer(listRow({ status: "watching", rating: 6 }));
+    answer(listRow({ status: "watching", score: 60 }));
 
     await waitFor(() => expect(card).toHaveTextContent("Watching"));
     expect(card).toHaveTextContent("6");
@@ -177,10 +178,10 @@ describe("EntryDetail author's take", () => {
 describe("EntryDetail own entry", () => {
   it("edits your status as list state only, without posting to the feed", async () => {
     getUserAnimeEntry.mockResolvedValue(
-      listRow({ user_id: AUTHOR_ID, status: "completed", rating: 8 })
+      listRow({ user_id: AUTHOR_ID, status: "completed", score: 80 })
     );
     updateUserAnimeEntryFields.mockResolvedValue(
-      listRow({ status: "watching", rating: 8 })
+      listRow({ status: "watching", score: 80 })
     );
     renderAs(AUTHOR_ID);
 

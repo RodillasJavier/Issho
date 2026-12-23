@@ -30,7 +30,7 @@ interface EntryWithCounts {
   likes_count: number;
   dislikes_count: number;
   comment_count: number;
-  rating_value: number | null;
+  score_value: number | null;
   status_value: string | null;
   franchise_key: number | null;
   user_vote: number | null;

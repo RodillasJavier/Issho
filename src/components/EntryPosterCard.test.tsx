@@ -23,7 +23,7 @@ const makeEntry = (overrides: Partial<Entry> = {}): Entry => ({
   anime_id: "anime-1",
   entry_type: "status_update",
   user_id: "friend-1",
-  rating_value: null,
+  score_value: null,
   status_value: "watching",
   franchise_key: null,
   anime: makeAnime({ name: "Fool Night" }),
@@ -76,7 +76,7 @@ describe("EntryPosterCard", () => {
         entry_type: "review",
         status_value: null,
         content: "Holds up on a rewatch.",
-        rating_value: 8,
+        score_value: 80,
       })
     );
 
@@ -89,7 +89,7 @@ describe("EntryPosterCard", () => {
 
   it("falls back to the entry type's verb when there is no status", () => {
     renderCard(
-      makeEntry({ entry_type: "rating", status_value: null, rating_value: 7 })
+      makeEntry({ entry_type: "rating", status_value: null, score_value: 70 })
     );
 
     expect(screen.getByText("mika rated it")).toBeInTheDocument();

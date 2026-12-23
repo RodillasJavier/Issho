@@ -50,8 +50,8 @@ export interface ProfileListCardModel {
   genres: string | null;
   /** Effective status: the series row's, else derived from the seasons */
   status: AnimeStatus;
-  /** Effective rating — never derived, so it is null without a series row */
-  rating: number | null;
+  /** Effective score — never derived, so it is null without a series row */
+  score: number | null;
   review: string | null;
   updatedAt: string;
   /** Anime id to link to, for standalone shows */
@@ -130,7 +130,7 @@ const cardFromSeasonGroup = (
     status: isFranchise
       ? (franchiseEntry?.status ?? deriveSeriesStatus(seasonStatuses))
       : lead.status,
-    rating: isFranchise ? (franchiseEntry?.rating ?? null) : lead.rating,
+    score: isFranchise ? (franchiseEntry?.score ?? null) : lead.score,
     review: isFranchise ? (franchiseEntry?.review ?? null) : lead.review,
     updatedAt: isFranchise
       ? (franchiseEntry?.updated_at ??
@@ -164,7 +164,7 @@ const cardFromFranchiseEntry = (
   episodeCount: null,
   genres: null,
   status: entry.status,
-  rating: entry.rating,
+  score: entry.score,
   review: entry.review,
   updatedAt: entry.updated_at,
   animeId: null,

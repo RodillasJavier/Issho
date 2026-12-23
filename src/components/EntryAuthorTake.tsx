@@ -14,6 +14,7 @@
 import type { ReactNode } from "react";
 import { Clock } from "lucide-react";
 import { cn, surface, text } from "../styles/tokens";
+import { ScoreText } from "./ScoreText";
 import { WatchStatusBadge } from "./WatchStatusBadge";
 import { Skeleton } from "./ui/Skeleton";
 import type { AnimeStatus } from "../types/database.types";
@@ -28,7 +29,7 @@ export interface SeriesProgress {
    */
   row?: {
     status: AnimeStatus | null;
-    rating: number | null;
+    score: number | null;
     pending?: boolean;
   };
   completed: number;
@@ -40,7 +41,7 @@ interface EntryAuthorTakeProps {
   status: AnimeStatus | null;
   /** Replaces the status badge (the viewer's own list button). */
   statusControl?: ReactNode;
-  rating: number | null;
+  score: number | null;
   /**
    * The author's live values are still loading: show placeholders rather
    * than the frozen post values, which would flash and then change.
@@ -62,7 +63,7 @@ export const EntryAuthorTake = ({
   heading,
   status,
   statusControl,
-  rating,
+  score,
   pending = false,
   sourceNote,
   frozenNote,
@@ -95,22 +96,22 @@ export const EntryAuthorTake = ({
         <span className="text-sm text-content-muted">Rating</span>
         {pending ? (
           <Skeleton className="h-7 w-14" />
-        ) : rating ? (
-          <span>
-            <span className="font-mono text-2xl font-semibold text-accent-line">
-              {rating}
-            </span>
-            <span className="text-sm text-content-subtle"> /10</span>
+        ) : score ? (
+          <span className="font-mono text-2xl font-semibold text-accent-line">
+            <ScoreText
+              score={score}
+              maxClassName="ml-1 font-sans text-sm font-normal text-content-subtle"
+            />
           </span>
         ) : (
           <span className="font-mono text-xl text-content-faint">—</span>
         )}
       </div>
-      {rating && !pending ? (
+      {score && !pending ? (
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line">
           <div
             className="h-full rounded-full bg-accent"
-            style={{ width: `${(rating / 10) * 100}%` }}
+            style={{ width: `${score}%` }}
           />
         </div>
       ) : null}
@@ -125,9 +126,9 @@ export const EntryAuthorTake = ({
               <Skeleton className="h-6 w-20" />
             ) : (
               <span className="flex items-center gap-2">
-                {series.row.rating ? (
+                {series.row.score ? (
                   <span className="font-mono text-sm text-content">
-                    {series.row.rating}/10
+                    <ScoreText score={series.row.score} />
                   </span>
                 ) : null}
                 {series.row.status ? (

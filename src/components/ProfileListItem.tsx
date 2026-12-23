@@ -118,7 +118,7 @@ export const ProfileListItem = ({
           </p>
         }
         status={card.status}
-        rating={card.rating}
+        score={card.score}
         hintLine={
           card.seriesTitle ? (
             // A season split out of its series card: in the "all" view the

@@ -152,7 +152,7 @@ export const AnimeFeed = ({ animeId }: AnimeFeedProps) => {
 
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
         <DetailSidebar
-          rating={listEntry?.rating ?? null}
+          score={listEntry?.score ?? null}
           secondaryStat={{
             label: "Episodes",
             value: anime.episode_count ?? "—",

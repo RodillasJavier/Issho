@@ -5,6 +5,13 @@
  * Database-related TypeScript types and interfaces.
  */
 
+/** The scale a user reads and enters ratings in. See constants/ratingScale.ts */
+export type RatingScale =
+  | "stars_5"
+  | "point_10"
+  | "point_10_decimal"
+  | "point_100";
+
 export type EntryType = "review" | "rating" | "status_update";
 export type AnimeStatus = "not_started" | "watching" | "completed" | "dropped";
 
@@ -73,7 +80,7 @@ export interface Entry {
   anime_id: string;
   entry_type: EntryType;
   user_id: string;
-  rating_value: number | null; // For "rating" entries (1-10)
+  score_value: number | null; // Canonical 1-100; format with utils/score.ts
   status_value: AnimeStatus | null; // For "status_update" entries
   franchise_key: number | null; // Set when the entry is about a whole series
   anime?: Anime; // When joined (the anchor season for series entries)
@@ -129,7 +136,7 @@ export interface UserAnimeEntry {
   user_id: string;
   anime_id: string;
   status: AnimeStatus;
-  rating: number | null;
+  score: number | null; // Canonical 1-100; format with utils/score.ts
   review: string | null;
   updated_at: string;
   anime?: Anime; // When joined
@@ -141,7 +148,7 @@ export interface UserFranchiseEntry {
   user_id: string;
   franchise_key: number; // Matches anime.franchise_key
   status: AnimeStatus;
-  rating: number | null;
+  score: number | null; // Canonical 1-100; format with utils/score.ts
   review: string | null;
   updated_at: string;
 }
@@ -151,6 +158,7 @@ export interface Profile {
   username: string;
   avatar_url: string | null;
   bio: string | null;
+  rating_scale: RatingScale;
   created_at: string;
   updated_at: string;
 }
@@ -159,6 +167,7 @@ export interface ProfileUpdate {
   username?: string;
   bio?: string;
   avatar_url?: string | null;
+  rating_scale?: RatingScale;
 }
 
 export type FriendshipStatus = "pending" | "accepted" | "rejected";

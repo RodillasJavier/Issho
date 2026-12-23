@@ -8,13 +8,13 @@ import type { EntryType } from "../types/database.types";
 
 export const ENTRY_TYPE_LABELS: Record<EntryType, string> = {
   review: "Review",
-  rating: "Rating (1-10)",
+  rating: "Rating",
   status_update: "Status Update",
 };
 
 export const ENTRY_TYPE_PLACEHOLDERS: Record<EntryType, string> = {
   review: "Write your review here...",
-  rating: "Enter a rating from 1 to 10",
+  rating: "Enter a rating",
   status_update: "Share your thoughts on this anime...",
 };
 

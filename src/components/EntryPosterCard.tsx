@@ -28,6 +28,7 @@ import {
   type Entry,
   type PublicEntry,
 } from "../types/database.types";
+import { ScoreText } from "./ScoreText";
 
 interface EntryPosterCardProps {
   entry: Entry | PublicEntry;
@@ -146,10 +147,10 @@ export const EntryPosterCard = ({ entry }: EntryPosterCardProps) => {
                 {getEntryTypeLabel(entry.entry_type)}
               </span>
             )}
-            {entry.rating_value && (
+            {entry.score_value && (
               <span className="ml-auto flex items-center gap-1 text-yellow-400">
                 <Star className="size-3 fill-current" aria-hidden />
-                {entry.rating_value}
+                <ScoreText score={entry.score_value} showMax={false} />
               </span>
             )}
           </div>

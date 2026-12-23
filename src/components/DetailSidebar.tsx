@@ -10,16 +10,17 @@
  */
 import type { ReactNode } from "react";
 import { Star } from "lucide-react";
+import { ScoreText } from "./ScoreText";
 
 interface DetailSidebarProps {
-  rating: number | null;
+  score: number | null;
   secondaryStat: { label: string; value: ReactNode };
   actions: ReactNode;
   seasonsSection?: ReactNode;
 }
 
 export const DetailSidebar = ({
-  rating,
+  score,
   secondaryStat,
   actions,
   seasonsSection,
@@ -33,13 +34,13 @@ export const DetailSidebar = ({
       <div className="flex flex-col gap-0.5">
         <dt className="order-2 text-[10.5px] text-zinc-500">Your rating</dt>
         <dd className="order-1 flex items-center gap-1 text-[15px] font-semibold text-white">
-          {rating != null ? (
+          {score != null ? (
             <>
               <Star
                 aria-hidden
                 className="size-3.5 fill-current text-yellow-400"
               />
-              {rating}/10
+              <ScoreText score={score} />
             </>
           ) : (
             <span className="text-sm font-normal text-zinc-500">Not rated</span>

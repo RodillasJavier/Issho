@@ -7,12 +7,19 @@
  * entry gets — its text as a quote, or the status sentence on a band.
  * None of this throws when it regresses; it just reads wrong.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import { renderWithProviders, testUser } from "../test/renderWithProviders";
 import { makeAnime } from "../test/factories";
 import { EntryPosterCard } from "./EntryPosterCard";
 import type { Entry, Profile, PublicEntry } from "../types/database.types";
+
+vi.mock("../supabase-client", () => ({ default: {} }));
+// The card reads the viewer's rating scale off their profile.
+vi.mock("../services/supabase/profiles", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../services/supabase/profiles")>()),
+  getProfileById: () => Promise.resolve({ rating_scale: "point_10" }),
+}));
 
 const VIEWER_ID = "user-1";
 

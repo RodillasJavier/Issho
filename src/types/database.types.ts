@@ -14,6 +14,13 @@ export type RatingScale =
 
 export type EntryType = "review" | "rating" | "status_update";
 export type AnimeStatus = "not_started" | "watching" | "completed" | "dropped";
+export type NotificationType =
+  | "entry_like"
+  | "entry_comment"
+  | "comment_reply"
+  | "friend_request"
+  | "friend_accepted";
+
 /**
  * Which of Issho's two sites a row belongs to. Manga shares the `anime` table
  * (see the media_type migration), so this is what keeps the two apart.
@@ -204,4 +211,33 @@ export interface FriendshipStatusInfo {
   isPending: boolean;
   isRequester: boolean; // true if current user sent the request
   isAddressee: boolean; // true if current user received the request
+}
+
+/**
+ * One thing that happened to the viewer: a like or comment on their entry, a
+ * reply to their comment, a friend request, or one of theirs being accepted.
+ * Written by database triggers, never by the client. Exactly one of the
+ * source keys is what the row is "about"; all of them cascade, so undoing the
+ * action deletes the notification.
+ */
+export interface Notification {
+  id: string;
+  created_at: string;
+  read_at: string | null;
+  recipient_id: string;
+  actor_id: string;
+  type: NotificationType;
+  entry_id: string | null;
+  vote_id: string | null;
+  comment_id: string | null;
+  friendship_id: string | null;
+
+  // When joined. Each is null when RLS hides the row from the viewer.
+  actor?: Pick<Profile, "id" | "username" | "avatar_url"> | null;
+  entry?:
+    | (Pick<Entry, "id" | "entry_type" | "franchise_key"> & {
+        anime?: Pick<Anime, "id" | "name" | "franchise_title"> | null;
+      })
+    | null;
+  comment?: Pick<Comment, "id" | "content" | "is_spoiler"> | null;
 }

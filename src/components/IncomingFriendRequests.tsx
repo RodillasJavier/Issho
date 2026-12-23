@@ -10,6 +10,7 @@ import {
   getPendingIncomingRequests,
   rejectFriendRequest,
 } from "../services/supabase/friendships";
+import { invalidateNotifications } from "../services/supabase/notifications";
 import { UserAvatar } from "./UserAvatar";
 
 // #region Types
@@ -38,6 +39,7 @@ export const IncomingFriendRequests = ({
     // and the stale row would otherwise sit there un-acceptable until reload.
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["pendingRequests"] });
+      invalidateNotifications(queryClient);
     },
   });
 
@@ -45,6 +47,7 @@ export const IncomingFriendRequests = ({
     mutationFn: (friendshipId: string) => rejectFriendRequest(friendshipId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["pendingRequests"] });
+      invalidateNotifications(queryClient);
     },
   });
 

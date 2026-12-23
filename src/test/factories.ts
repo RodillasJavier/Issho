@@ -18,6 +18,7 @@ import type {
 import type {
   Anime,
   Franchise,
+  Notification,
   UserAnimeEntry,
   UserFranchiseEntry,
 } from "../types/database.types";
@@ -219,3 +220,30 @@ export const makeUserFranchiseRow = (
   ...overrides,
 });
 // #endregion List entries
+
+// #region Notifications
+/** An unread like on a review of "Frieren", by "mika". */
+export const makeNotification = (
+  overrides: Partial<Notification> = {}
+): Notification => ({
+  id: nextId(),
+  created_at: TIMESTAMP,
+  read_at: null,
+  recipient_id: "user-1",
+  actor_id: "actor-1",
+  type: "entry_like",
+  entry_id: "entry-1",
+  vote_id: "vote-1",
+  comment_id: null,
+  friendship_id: null,
+  actor: { id: "actor-1", username: "mika", avatar_url: null },
+  entry: {
+    id: "entry-1",
+    entry_type: "review",
+    franchise_key: null,
+    anime: { id: "anime-1", name: "Frieren", franchise_title: null },
+  },
+  comment: null,
+  ...overrides,
+});
+// #endregion Notifications

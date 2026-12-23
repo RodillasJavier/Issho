@@ -22,6 +22,7 @@ export const SEED = {
   film: "Standalone Film",
   seriesTitle: "Test Series",
   bobEntry: "Bob thinks season one holds up.",
+  bobEntryId: "ccccccc1-0000-0000-0000-000000000001",
   carolEntry: "Carol on the standalone film. Alice must never see this.",
   manga: "Test Manga",
   manhwa: "Test Manhwa",

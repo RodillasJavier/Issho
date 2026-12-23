@@ -23,6 +23,7 @@ import { ForgotPassword } from "./pages/ForgotPassword";
 import { ResetPassword } from "./pages/ResetPassword";
 import { CreateEntryPage } from "./pages/CreateEntryPage";
 import { EntryPage } from "./pages/EntryPage";
+import { CalendarPage } from "./pages/CalendarPage";
 import { LegacyAnimeListRedirect, SearchPage } from "./pages/SearchPage";
 import { CreateAnimePage } from "./pages/CreateAnimePage";
 import { AnimePage } from "./pages/AnimePage";
@@ -54,6 +55,9 @@ export const router = createBrowserRouter(
         <Route path="/anime/create" element={<CreateAnimePage />} />
         <Route path="/anime/:id" element={<AnimePage />} />
         <Route path="/series/:franchiseKey" element={<FranchisePage />} />
+
+        {/* What's airing */}
+        <Route path="/calendar" element={<CalendarPage />} />
 
         {/* User Profiles */}
         <Route path="/profile/:username" element={<UserProfilePage />} />

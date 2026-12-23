@@ -6,6 +6,7 @@
  * AniListMedia or Anime row is what makes hand-built fixtures unreadable.
  */
 import type {
+  AniListAiringEpisode,
   AniListMedia,
   AniListRelationNode,
   MediaRelationType,
@@ -67,6 +68,36 @@ export const makeMedia = (
   isAdult: false,
   relations: { edges: [] },
   ...overrides,
+});
+
+/** The calendar's light shape, as an airing episode's `media` carries it. */
+export const makeCalendarMedia = (
+  overrides: Partial<AniListAiringEpisode["media"]> & { id: number }
+): AniListAiringEpisode["media"] => ({
+  format: "TV",
+  title: { romaji: `Anime ${overrides.id}`, english: null },
+  coverImage: { large: null },
+  episodes: null,
+  status: "RELEASING",
+  averageScore: null,
+  popularity: null,
+  trending: null,
+  isAdult: false,
+  nextAiringEpisode: null,
+  relations: { edges: [] },
+  ...overrides,
+});
+
+/** One schedule row; `airsAt` is an ISO time for readability. */
+export const makeAiringEpisode = (
+  airsAt: string,
+  media: Partial<AniListAiringEpisode["media"]> & { id: number },
+  episode = 1
+): AniListAiringEpisode => ({
+  id: (seq += 1),
+  airingAt: Date.parse(airsAt) / 1000,
+  episode,
+  media: makeCalendarMedia(media),
 });
 
 /**

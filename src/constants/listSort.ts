@@ -14,19 +14,19 @@ export type SortKey =
   | "title_az"
   | "title_za";
 
-export const SORT_OPTIONS: { key: SortKey; label: string }[] = [
-  { key: "recent", label: "Recently updated" },
-  { key: "oldest", label: "Oldest updated" },
-  { key: "rating_hi", label: "Rating: high to low" },
-  { key: "rating_lo", label: "Rating: low to high" },
-  { key: "title_az", label: "Title: A to Z" },
-  { key: "title_za", label: "Title: Z to A" },
+export const SORT_OPTIONS: { value: SortKey; label: string }[] = [
+  { value: "recent", label: "Recently updated" },
+  { value: "oldest", label: "Oldest updated" },
+  { value: "rating_hi", label: "Rating: high to low" },
+  { value: "rating_lo", label: "Rating: low to high" },
+  { value: "title_az", label: "Title: A to Z" },
+  { value: "title_za", label: "Title: Z to A" },
 ];
 
 export const DEFAULT_SORT_KEY: SortKey = "recent";
 
 export const isSortKey = isOneOf<SortKey>(
-  SORT_OPTIONS.map((option) => option.key)
+  SORT_OPTIONS.map((option) => option.value)
 );
 
 // Unrated cards sink to the bottom in both directions — "worst first" should

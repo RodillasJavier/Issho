@@ -3,17 +3,27 @@
  *
  * The logic behind "Help me rate": pick anime the user has already scored to
  * compare against, and turn "liked it more / less / about the same" into a
- * 1–10 suggestion. Pure and React-free; the flow's state is a plain value the
+ * suggested score. Pure and React-free; the flow's state is a plain value the
  * component holds and throws away — nothing here is ever persisted.
+ *
+ * Scores are canonical (1–100), and compared and suggested in the steps of the
+ * viewer's scale: someone who rates in decimals can be offered a 7.6, someone
+ * on whole numbers only ever a 7 or an 8.
  *
  * The suggestion is the score that sits closest to all the answers together
  * (see `fitScores`). Questions narrow that set first, binary
  * search style, then double-check it with different anime at the scores
  * around it.
  */
-import { RATING_SCALE } from "../constants/listEntry";
+import { RATING_SCALES } from "../constants/ratingScale";
 import { combinedGenres } from "./anime";
-import type { Anime, Franchise, MediaType } from "../types/database.types";
+import { MAX_SCORE, snapScore } from "./score";
+import type {
+  Anime,
+  Franchise,
+  MediaType,
+  RatingScale,
+} from "../types/database.types";
 import type { ListTarget } from "../types/listEntry";
 import type { ProfileListCardModel } from "./listEntries";
 
@@ -27,8 +37,21 @@ const GENRE_QUOTA = 2;
 /** Thirds and the like don't add up exactly, so ties need some slack. */
 const ROUNDING_ERROR = 1e-9;
 
-const MIN_SCORE = RATING_SCALE[0];
-const MAX_SCORE = RATING_SCALE[RATING_SCALE.length - 1];
+/**
+ * How far past the best (or worst) anime asked about to go on a fine scale.
+ * One step would be 0.1, which hardly says "liked it more".
+ */
+const FINE_REACH = 5;
+
+/** Every score the scale can express, lowest first. */
+const scoresOn = (scale: RatingScale): number[] => {
+  const { step } = RATING_SCALES[scale];
+  return Array.from({ length: MAX_SCORE / step }, (_, i) => (i + 1) * step);
+};
+
+/** Steps too small to be worth choosing between, like 7.5 or 7.6. */
+const isFine = (scale: RatingScale): boolean =>
+  RATING_SCALES[scale].step < RATING_SCALES.point_10.step;
 
 /** What is being rated, and what it must not be compared against. */
 export interface RateTarget {
@@ -54,7 +77,8 @@ export interface RatedComparison {
   coverUrl: string | null;
   years: number[];
   genres: string[];
-  rating: number;
+  /** Canonical, snapped to the viewer's scale: what they'd say they gave it. */
+  score: number;
   updatedAt: string;
 }
 
@@ -72,7 +96,10 @@ export interface HelpMeRateState {
 }
 
 export interface RatingSuggestion {
-  /** One score, or two neighbouring ones that fit equally well. */
+  /**
+   * One score, or two neighbouring ones that fit equally well. Fine scales
+   * always get one.
+   */
   scores: [number] | [number, number];
   /** Fewer than `MIN_COMPARISONS` answers were available. */
   rough: boolean;
@@ -121,6 +148,7 @@ interface SeriesMetadata {
  *
  * @param cards the user's whole list at the "all" view level
  * @param rateTarget what is being rated
+ * @param scale the viewer's rating scale
  * @param metadata a series card with no seasons takes its genres from here,
  *   and is left out when its franchise row is missing: it would show up as
  *   "Unknown Series", which nobody can compare anything to
@@ -128,12 +156,13 @@ interface SeriesMetadata {
 export const toRatedComparisons = (
   cards: ProfileListCardModel[],
   { target, franchiseKey }: Pick<RateTarget, "target" | "franchiseKey">,
+  scale: RatingScale,
   { franchises = [], genreRows = [] }: SeriesMetadata = {}
 ): RatedComparison[] => {
   const named = new Set(franchises.map((row) => row.anilist_root_id));
 
   return cards.flatMap((card) => {
-    if (card.rating == null) return [];
+    if (card.score == null) return [];
     if (target.kind === "anime" && card.animeId === target.anime_id) return [];
     if (card.franchiseKey != null && card.franchiseKey === franchiseKey) {
       return [];
@@ -154,7 +183,7 @@ export const toRatedComparisons = (
             ? genreRows.filter((row) => row.franchise_key === card.franchiseKey)
             : card.seasons.map((season) => season.anime)
         ),
-        rating: card.rating,
+        score: snapScore(card.score, scale),
         updatedAt: card.updatedAt,
       },
     ];
@@ -164,7 +193,7 @@ export const toRatedComparisons = (
 /** Whether a pool is big and varied enough for comparisons to mean anything. */
 export const canHelpRate = (pool: RatedComparison[]): boolean =>
   pool.length >= MIN_COMPARISONS &&
-  new Set(pool.map((comparison) => comparison.rating)).size >= 2;
+  new Set(pool.map((comparison) => comparison.score)).size >= 2;
 
 /** Null when either side's genres are unknown, so no claim can be made. */
 export const genreKind = (
@@ -185,16 +214,18 @@ const answerWeight = (answer: ComparisonAnswer): number =>
 
 /**
  * How far a score is from agreeing with an answer; 0 means it agrees. Liking
- * something more than a 10 can only mean 10, and less than a 1 only 1.
+ * something more than the top score can only mean the top, and likewise at
+ * the bottom.
  */
 const missDistance = (
   score: number,
-  { comparison: { rating }, answer }: AnsweredComparison
+  { comparison, answer }: AnsweredComparison,
+  step: number
 ): number => {
-  if (answer === "same") return Math.abs(score - rating);
+  if (answer === "same") return Math.abs(score - comparison.score);
   return answer === "more"
-    ? Math.max(0, Math.min(rating + 1, MAX_SCORE) - score)
-    : Math.max(0, score - Math.max(rating - 1, MIN_SCORE));
+    ? Math.max(0, Math.min(comparison.score + step, MAX_SCORE) - score)
+    : Math.max(0, score - Math.max(comparison.score - step, step));
 };
 
 /**
@@ -207,21 +238,28 @@ const missDistance = (
  * each they were asked about. Averaging them, rather than dropping repeats, is
  * also what keeps "less" from ever raising the result, or "more" lowering it.
  */
-const fitScores = (answered: AnsweredComparison[]): number[] => {
-  const share = ({ comparison: { rating }, answer }: AnsweredComparison) =>
+const fitScores = (
+  answered: AnsweredComparison[],
+  scale: RatingScale
+): number[] => {
+  const { step } = RATING_SCALES[scale];
+  const share = ({ comparison, answer }: AnsweredComparison) =>
     answer === "same"
       ? 1
       : 1 /
         answered.filter(
-          (item) => item.answer !== "same" && item.comparison.rating === rating
+          (item) =>
+            item.answer !== "same" && item.comparison.score === comparison.score
         ).length;
 
-  const fits = RATING_SCALE.map((score) => ({
+  const fits = scoresOn(scale).map((score) => ({
     score,
     miss: answered.reduce(
       (total, item) =>
         total +
-        missDistance(score, item) * answerWeight(item.answer) * share(item),
+        missDistance(score, item, step) *
+          answerWeight(item.answer) *
+          share(item),
       0
     ),
   }));
@@ -235,22 +273,33 @@ const fitScores = (answered: AnsweredComparison[]): number[] => {
 /** Reduce the best-fitting scores to the one, or neighbouring two, to offer. */
 const pickScores = (
   fits: number[],
-  answered: AnsweredComparison[]
+  answered: AnsweredComparison[],
+  scale: RatingScale
 ): RatingSuggestion["scores"] => {
   const low = fits[0];
   const high = fits[fits.length - 1];
+  const middle = (low + high) / 2;
+  const allMore = answered.every((item) => item.answer === "more");
+  const allLess = answered.every((item) => item.answer === "less");
+
+  if (isFine(scale)) {
+    // Never further out than the middle of what's left, near either end.
+    if (allMore) return [Math.round(Math.min(middle, low + FINE_REACH))];
+    if (allLess) return [Math.round(Math.max(middle, high - FINE_REACH))];
+    return [Math.round(middle)];
+  }
 
   // Open-ended: it beat everything asked about (or nothing), so go one step
   // past the furthest score asked rather than guessing how far beyond.
-  if (answered.every((item) => item.answer === "more")) return [low];
-  if (answered.every((item) => item.answer === "less")) return [high];
+  if (allMore) return [low];
+  if (allLess) return [high];
 
   // Bounded on both sides: the middle, which is two scores when it falls
   // between them.
-  const middle = (low + high) / 2;
-  return Number.isInteger(middle)
+  const { step } = RATING_SCALES[scale];
+  return middle % step === 0
     ? [middle]
-    : [Math.floor(middle), Math.ceil(middle)];
+    : [middle - step / 2, middle + step / 2];
 };
 
 /**
@@ -258,13 +307,14 @@ const pickScores = (
  *
  * @returns the suggestion, or null when nothing has been answered
  */
-export const suggestRating = ({
-  answered,
-}: HelpMeRateState): RatingSuggestion | null =>
+export const suggestRating = (
+  { answered }: HelpMeRateState,
+  scale: RatingScale
+): RatingSuggestion | null =>
   answered.length === 0
     ? null
     : {
-        scores: pickScores(fitScores(answered), answered),
+        scores: pickScores(fitScores(answered, scale), answered, scale),
         rough: answered.length < MIN_COMPARISONS,
       };
 
@@ -283,11 +333,11 @@ export const tieBounds = (
       .map(({ comparison }) => comparison);
 
   const worse = comparisonsAnswered("more")
-    .filter(({ rating }) => rating <= low)
-    .sort((a, b) => b.rating - a.rating)[0];
+    .filter(({ score }) => score <= low)
+    .sort((a, b) => b.score - a.score)[0];
   const better = comparisonsAnswered("less")
-    .filter(({ rating }) => rating >= high)
-    .sort((a, b) => a.rating - b.rating)[0];
+    .filter(({ score }) => score >= high)
+    .sort((a, b) => a.score - b.score)[0];
   return worse && better ? { worse, better } : null;
 };
 // #endregion Scoring
@@ -302,16 +352,18 @@ const ascending = (a: number, b: number) => a - b;
  */
 const nextScore = (
   answered: AnsweredComparison[],
-  candidates: RatedComparison[]
+  candidates: RatedComparison[],
+  scale: RatingScale
 ): number | null => {
   const available = [
-    ...new Set(candidates.map((comparison) => comparison.rating)),
+    ...new Set(candidates.map((comparison) => comparison.score)),
   ].sort(ascending);
   if (available.length === 0) return null;
 
   // Narrowing: halve the scores still in play that haven't been asked about.
-  const asked = answered.map((item) => item.comparison.rating);
-  const fits = answered.length > 0 ? fitScores(answered) : RATING_SCALE;
+  const asked = answered.map((item) => item.comparison.score);
+  const fits =
+    answered.length > 0 ? fitScores(answered, scale) : scoresOn(scale);
   const open = available.filter(
     (score) => fits.includes(score) && !asked.includes(score)
   );
@@ -319,7 +371,7 @@ const nextScore = (
 
   // Confirming: a second opinion from either side of the current best. For a
   // tie, the two tied scores are the sides.
-  const best = pickScores(fits, answered);
+  const best = pickScores(fits, answered, scale);
   const middle = (best[0] + best[best.length - 1]) / 2;
   const enough = answered.length >= MIN_COMPARISONS;
   const timesAsked = (side: number) =>
@@ -355,12 +407,14 @@ const nextScore = (
  * @param state the answers and skips so far
  * @param pool everything that can be compared against
  * @param targetGenres genres of the anime being rated
+ * @param scale the viewer's rating scale
  * @returns the next comparison, or null when it's time to show the result
  */
 export const nextComparison = (
   state: HelpMeRateState,
   pool: RatedComparison[],
-  targetGenres: string[]
+  targetGenres: string[],
+  scale: RatingScale
 ): RatedComparison | null => {
   const { answered, skipped } = state;
   if (answered.length >= MAX_COMPARISONS) return null;
@@ -391,7 +445,8 @@ export const nextComparison = (
     ? askable.filter((comparison) => kindOf(comparison) === wantedKind)
     : [];
   const score =
-    nextScore(answered, ofWantedKind) ?? nextScore(answered, askable);
+    nextScore(answered, ofWantedKind, scale) ??
+    nextScore(answered, askable, scale);
   if (score == null) return null;
 
   // Unknown genres last: they help neither side of the mix.
@@ -401,7 +456,7 @@ export const nextComparison = (
     return kind == null ? 2 : 1;
   };
   return askable
-    .filter((comparison) => comparison.rating === score)
+    .filter((comparison) => comparison.score === score)
     .sort(
       (a, b) =>
         kindRank(a) - kindRank(b) || b.updatedAt.localeCompare(a.updatedAt)

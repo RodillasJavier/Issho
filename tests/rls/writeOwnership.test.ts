@@ -54,8 +54,8 @@ beforeAll(async () => {
     [animeId, owner]
   );
   [{ id: ownerListRow }] = await db.asService<{ id: string }>(
-    `insert into user_anime_entries (user_id, anime_id, status, rating, review)
-     values ($1, $2, 'completed', 9, 'private notes') returning id`,
+    `insert into user_anime_entries (user_id, anime_id, status, score, review)
+     values ($1, $2, 'completed', 90, 'private notes') returning id`,
     [owner, animeId]
   );
   [{ id: ownerSeriesRow }] = await db.asService<{ id: string }>(
@@ -106,9 +106,9 @@ describe("entries", () => {
     const rows = await db.as<{ user_id: string }>(
       { id: owner },
       `insert into entries
-         (user_id, anime_id, entry_type, content, rating_value, status_value,
+         (user_id, anime_id, entry_type, content, score_value, status_value,
           franchise_key)
-       values ($1, $2, 'review', 'mine', 8, 'completed', 1)
+       values ($1, $2, 'review', 'mine', 80, 'completed', 1)
        returning user_id`,
       [owner, animeId]
     );
@@ -208,7 +208,7 @@ describe("user_anime_entries", () => {
   it("does not let a friend change or take over a list row", async () => {
     const edited = await db.as(
       { id: friend },
-      `update user_anime_entries set rating = 1 where id = $1 returning id`,
+      `update user_anime_entries set score = 1 where id = $1 returning id`,
       [ownerListRow]
     );
     expect(edited).toHaveLength(0);
@@ -222,12 +222,12 @@ describe("user_anime_entries", () => {
   });
 
   it("lets the owner update their own row", async () => {
-    const rows = await db.as<{ rating: number }>(
+    const rows = await db.as<{ score: number }>(
       { id: owner },
-      `update user_anime_entries set rating = 7 where id = $1 returning rating`,
+      `update user_anime_entries set score = 70 where id = $1 returning score`,
       [ownerListRow]
     );
-    expect(rows[0].rating).toBe(7);
+    expect(rows[0].score).toBe(70);
   });
 
   // WITH CHECK is what stops an owner handing a row to someone else, which
@@ -256,7 +256,7 @@ describe("user_franchise_entries", () => {
   it("does not let a friend change or take over a series row", async () => {
     const edited = await db.as(
       { id: friend },
-      `update user_franchise_entries set rating = 1 where id = $1 returning id`,
+      `update user_franchise_entries set score = 1 where id = $1 returning id`,
       [ownerSeriesRow]
     );
     expect(edited).toHaveLength(0);

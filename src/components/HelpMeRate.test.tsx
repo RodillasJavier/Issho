@@ -23,6 +23,8 @@ import {
   fetchFranchiseGenres,
   fetchFranchises,
 } from "../services/supabase/franchises";
+import type { Profile, RatingScale } from "../types/database.types";
+import { profileQueryKey } from "../services/supabase/profiles";
 import type { ListEntry } from "../types/listEntry";
 import type { RateTarget } from "../utils/helpMeRate";
 import { RatingStep } from "./RatingStep";
@@ -39,16 +41,22 @@ vi.mock("../services/supabase/franchises", async (importOriginal) => ({
   fetchFranchiseGenres: vi.fn(),
 }));
 
+let scale: RatingScale;
+vi.mock("../services/supabase/profiles", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../services/supabase/profiles")>()),
+  getProfileById: async () => ({ rating_scale: scale }) as Profile,
+}));
+
 const FRANCHISE_KEY = 77;
 
 const show = (
   name: string,
-  rating: number,
+  points: number,
   genres = "Action",
   franchiseKey: number | null = null
 ): ListEntry => {
   const anime = makeAnime({ name, genres, franchise_key: franchiseKey });
-  return makeAnimeListEntry({ anime_id: anime.id, anime, rating });
+  return makeAnimeListEntry({ anime_id: anime.id, anime, score: points * 10 });
 };
 
 const target: RateTarget = {
@@ -133,6 +141,7 @@ const listEntries = () =>
   );
 
 beforeEach(() => {
+  scale = "point_10";
   saved.mockClear();
   submitted.mockClear();
 });
@@ -173,7 +182,7 @@ describe("Help me rate", () => {
     expect(saved).not.toHaveBeenCalled();
 
     await user.click(button("Use 7"));
-    expect(saved.mock.calls).toEqual([[7]]);
+    expect(saved.mock.calls).toEqual([[70]]);
     expect(button("Rate 7 out of 10")).toHaveAttribute("aria-pressed", "true");
     expect(button("Help me rate")).toHaveFocus();
     expect(submitted).not.toHaveBeenCalled();
@@ -195,11 +204,64 @@ describe("Help me rate", () => {
       "You liked it more than Seven (7) and less than Eight (8). Which feels closer?"
     );
     await user.click(button("Use 8 out of 10"));
-    expect(saved.mock.calls).toEqual([[8]]);
+    expect(saved.mock.calls).toEqual([[80]]);
+  });
+
+  it("suggests a decimal to someone who rates in decimals", async () => {
+    scale = "point_10_decimal";
+    const list = { Low: 7.4, High: 7.8, Top: 9.1 };
+    const user = setup(
+      Object.entries(list).map(([name, points]) => show(name, points))
+    );
+    await start(user);
+    await answerAll(user, list, (points) =>
+      points > 7.6 ? "Liked it less" : "Liked it more"
+    );
+
+    expect(screen.getByRole("heading", { name: "7.6/10" })).toBeInTheDocument();
+    expect(
+      screen.getByText("Suggested score: 7.6 out of 10")
+    ).toBeInTheDocument();
+    expect(screen.getByText("Low").closest("li")).toHaveTextContent("7.4/10");
+    await user.click(button("Use 7.6"));
+    expect(saved.mock.calls).toEqual([[76]]);
+  });
+
+  it("finishes on the scale it opened on if that changes midway", async () => {
+    scale = "point_10_decimal";
+    const list = { Low: 7.4, High: 7.8, Top: 9.1 };
+    const user = setup(
+      Object.entries(list).map(([name, points]) => show(name, points))
+    );
+    await start(user);
+    act(() =>
+      queryClient.setQueryData(profileQueryKey(testUser().id), {
+        rating_scale: "point_10",
+      })
+    );
+    await answerAll(user, list, (points) =>
+      points > 7.6 ? "Liked it less" : "Liked it more"
+    );
+    await user.click(button("Use 8"));
+    expect(saved.mock.calls).toEqual([[76]]);
+  });
+
+  it("asks and suggests in stars on the star scale", async () => {
+    scale = "stars_5";
+    const user = setup(listEntries());
+    await start(user);
+    await answerAll(user, LIST, (points) =>
+      points <= 7 ? "Liked it more" : "Liked it less"
+    );
+    expect(
+      screen.getByRole("heading", { name: "It's between a 3.5 and a 4" })
+    ).toBeInTheDocument();
+    await user.click(button("Use 3.5 out of 5"));
+    expect(saved.mock.calls).toEqual([[70]]);
   });
 
   it("leaves the rating alone on cancel, before or after the result", async () => {
-    const user = setup(listEntries(), { initial: 4 });
+    const user = setup(listEntries(), { initial: 40 });
     await start(user);
     expect(
       screen.queryByRole("button", { name: "Clear" })
@@ -238,7 +300,7 @@ describe("Help me rate", () => {
   });
 
   it("returns to the picker with a note when everything is skipped", async () => {
-    const user = setup(listEntries(), { initial: 4 });
+    const user = setup(listEntries(), { initial: 40 });
     await start(user);
     while (screen.queryByText(/^Comparison \d/)) {
       // Skipping isn't an answer, so the count never moves.
@@ -255,7 +317,7 @@ describe("Help me rate", () => {
   it("marks a series apart from its same-named season", async () => {
     const user = setup([
       show("Titan", 7, "Action", 10),
-      makeFranchiseListEntry({ franchise_key: 10, rating: 9 }),
+      makeFranchiseListEntry({ franchise_key: 10, score: 90 }),
       show("Five", 5),
     ]);
     await start(user);
@@ -275,7 +337,7 @@ describe("Help me rate", () => {
   it("tells the two apart when they are the two sides of a tie", async () => {
     const user = setup([
       show("Titan", 7, "Action", 10),
-      makeFranchiseListEntry({ franchise_key: 10, rating: 8 }),
+      makeFranchiseListEntry({ franchise_key: 10, score: 80 }),
       show("Five", 5),
     ]);
     await start(user);
@@ -305,7 +367,7 @@ describe("Help me rate", () => {
     vi.mocked(fetchFranchiseGenres).mockReturnValue(new Promise(() => {}));
     vi.mocked(fetchUserListEntries).mockResolvedValue([
       ...listEntries(),
-      makeFranchiseListEntry({ franchise_key: 20, rating: 5 }),
+      makeFranchiseListEntry({ franchise_key: 20, score: 50 }),
     ]);
     await act(() =>
       queryClient.invalidateQueries({

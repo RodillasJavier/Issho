@@ -31,9 +31,9 @@ export const isSortKey = isOneOf<SortKey>(
 
 // Unrated cards sink to the bottom in both directions — "worst first" should
 // mean the worst thing you rated, not everything you haven't rated yet.
-const ratingDesc = (card: ProfileListCardModel) => card.rating ?? -1;
+const ratingDesc = (card: ProfileListCardModel) => card.score ?? -1;
 const ratingAsc = (card: ProfileListCardModel) =>
-  card.rating ?? Number.POSITIVE_INFINITY;
+  card.score ?? Number.POSITIVE_INFINITY;
 
 /**
  * Sort profile cards. Returns a new array; the input is left alone.

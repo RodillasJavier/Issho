@@ -30,7 +30,7 @@ Issho is a community-driven platform for anime watchers to track, rate, and disc
 
 ### Entry Management
 - **Reviews** - Share detailed thoughts and analysis
-- **Ratings** - Rate anime on a 1-10 scale
+- **Ratings** - Rate anime on the scale you prefer: 5 stars, 10, 10 with decimals, or 100. Everyone's ratings are shown to you in it
 - **Status Updates** - Track your watching progress with status markers:
   - Not Started
   - Watching
@@ -97,8 +97,8 @@ The application uses Supabase (Postgres) with the following core tables:
 - `entries` - User reviews, ratings, and status updates
 - `votes` - Entry voting records (Reddit-style up/down)
 - `comments` - Entry comments with nested reply support
-- `user_anime_entries` - Personal watchlist status/rating/review, per season or movie
-- `user_franchise_entries` - Series-level watchlist status/rating/review, independent of per-season entries
+- `user_anime_entries` - Personal watchlist status/score/review, per season or movie
+- `user_franchise_entries` - Series-level watchlist status/score/review, independent of per-season entries
 - `friendships` - Friend requests and connections between users
 
 ## License

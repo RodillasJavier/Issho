@@ -143,19 +143,19 @@ export const UserProfilePage = () => {
   const countNoun = listViewNoun(view, viewCards.length);
 
   const stats = useMemo(() => {
-    const ratings = viewCards
-      .map((card) => card.rating)
-      .filter((rating): rating is number => rating != null);
+    const scores = viewCards
+      .map((card) => card.score)
+      .filter((score): score is number => score != null);
     return {
       total: viewCards.length,
       watching: viewCards.filter((c) => c.status === "watching").length,
       completed: viewCards.filter((c) => c.status === "completed").length,
       dropped: viewCards.filter((c) => c.status === "dropped").length,
       notStarted: viewCards.filter((c) => c.status === "not_started").length,
-      avgRating:
-        ratings.length > 0
-          ? (ratings.reduce((sum, r) => sum + r, 0) / ratings.length).toFixed(1)
-          : "N/A",
+      avgScore:
+        scores.length > 0
+          ? scores.reduce((sum, score) => sum + score, 0) / scores.length
+          : null,
     };
   }, [viewCards]);
 

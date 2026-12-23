@@ -11,9 +11,6 @@ import type { ListEntryKind } from "../types/listEntry";
 /** Shared by the Create composer and the list edit modal's review textareas. */
 export const REVIEW_MAX = 2000;
 
-/** Every score a rating can take, lowest first. */
-export const RATING_SCALE = Array.from({ length: 10 }, (_, i) => i + 1);
-
 /**
  * Shape/sizing shared by the app's two "current list status" buttons —
  * ListStatusButton (detail pages) and SearchResultCard (search results).

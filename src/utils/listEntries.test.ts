@@ -143,7 +143,7 @@ describe("buildProfileListCards — field derivation", () => {
   const twoSeasons = () => [
     makeAnimeListEntry({
       status: "completed",
-      rating: 9,
+      score: 90,
       review: "season one notes",
       updated_at: "2026-01-01T00:00:00.000Z",
       anime: makeAnime({
@@ -159,7 +159,7 @@ describe("buildProfileListCards — field derivation", () => {
     }),
     makeAnimeListEntry({
       status: "watching",
-      rating: 7,
+      score: 70,
       updated_at: "2026-03-01T00:00:00.000Z",
       anime: makeAnime({
         franchise_key: 10,
@@ -178,7 +178,7 @@ describe("buildProfileListCards — field derivation", () => {
     const [card] = buildProfileListCards(twoSeasons());
 
     expect(card.status).toBe("watching");
-    expect(card.rating).toBeNull();
+    expect(card.score).toBeNull();
     expect(card.review).toBeNull();
   });
 
@@ -188,14 +188,14 @@ describe("buildProfileListCards — field derivation", () => {
       makeFranchiseListEntry({
         franchise_key: 10,
         status: "dropped",
-        rating: 4,
+        score: 40,
         review: "series notes",
         updated_at: "2026-06-01T00:00:00.000Z",
       }),
     ]);
 
     expect(card.status).toBe("dropped");
-    expect(card.rating).toBe(4);
+    expect(card.score).toBe(40);
     expect(card.review).toBe("series notes");
     expect(card.updatedAt).toBe("2026-06-01T00:00:00.000Z");
   });
@@ -222,7 +222,7 @@ describe("buildProfileListCards — field derivation", () => {
     const [card] = buildProfileListCards([
       makeAnimeListEntry({
         status: "watching",
-        rating: 8,
+        score: 80,
         review: "notes",
         anime: makeAnime({
           name: "Solo Movie",
@@ -237,7 +237,7 @@ describe("buildProfileListCards — field derivation", () => {
     expect(card.lengthLabel).toBe("1 ep");
     expect(card.media).toBe("anime");
     expect(card.genres).toBe("Drama");
-    expect(card.rating).toBe(8);
+    expect(card.score).toBe(80);
     expect(card.review).toBe("notes");
     expect(card.coverUrl).toBe("solo.jpg");
     expect(card.years).toEqual([2020]);

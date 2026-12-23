@@ -3,7 +3,7 @@
  *
  * The Create Entry composer: pick a title (search or from your lists), choose
  * whether the entry is about a single season or the whole series, set a
- * one-click status and 1–10 rating, and write optional thoughts. Publishing
+ * one-click status and a rating, and write optional thoughts. Publishing
  * updates the matching list (per-season or series-level) and, when there's a
  * status or review, posts a feed entry.
  *
@@ -57,7 +57,7 @@ interface PublishInput {
   franchiseKey: number | null;
   anchorAnimeId: string;
   status: AnimeStatus | null;
-  rating: number | null;
+  score: number | null;
   review: string;
 }
 
@@ -78,7 +78,7 @@ const upsertSeasonList = async (
   userId: string,
   updates: {
     status?: AnimeStatus;
-    rating?: number | null;
+    score?: number | null;
     review?: string | null;
   }
 ) => {
@@ -96,7 +96,7 @@ const upsertSeasonList = async (
     updates.status ?? "not_started"
   );
   const postCreate: typeof updates = {};
-  if (updates.rating != null) postCreate.rating = updates.rating;
+  if (updates.score != null) postCreate.score = updates.score;
   if (updates.review) postCreate.review = updates.review;
   if (Object.keys(postCreate).length > 0) {
     await updateUserAnimeEntryFields(created.id, postCreate);
@@ -112,7 +112,7 @@ const upsertFranchiseList = async (
   userId: string,
   updates: {
     status?: AnimeStatus;
-    rating?: number | null;
+    score?: number | null;
     review?: string | null;
   }
 ): Promise<AnimeStatus | null> => {
@@ -129,7 +129,7 @@ const upsertFranchiseList = async (
     updates.status ?? "not_started"
   );
   const postCreate: typeof updates = {};
-  if (updates.rating != null) postCreate.rating = updates.rating;
+  if (updates.score != null) postCreate.score = updates.score;
   if (updates.review) postCreate.review = updates.review;
   if (Object.keys(postCreate).length > 0) {
     await updateUserFranchiseEntry(created.id, postCreate);
@@ -138,13 +138,13 @@ const upsertFranchiseList = async (
 };
 
 const publishEntry = async (input: PublishInput, userId: string) => {
-  const { anime, scope, franchiseKey, anchorAnimeId, status, rating, review } =
+  const { anime, scope, franchiseKey, anchorAnimeId, status, score, review } =
     input;
   const trimmedReview = review.trim();
 
   const listUpdates = {
     ...(status ? { status } : {}),
-    ...(rating != null ? { rating } : {}),
+    ...(score != null ? { score } : {}),
     ...(trimmedReview ? { review: trimmedReview } : {}),
   };
 
@@ -174,7 +174,7 @@ const publishEntry = async (input: PublishInput, userId: string) => {
     anime_id: scope === "franchise" ? anchorAnimeId : anime.id,
     entry_type: trimmedReview ? "review" : "status_update",
     content: trimmedReview || null,
-    rating_value: rating ?? null,
+    score_value: score ?? null,
     status_value: status ?? null,
     franchise_key: scope === "franchise" ? franchiseKey : null,
   });
@@ -196,7 +196,7 @@ export const CreateEntry = () => {
   const [selectedAnime, setSelectedAnime] = useState<Anime | null>(null);
   const [scope, setScope] = useState<Scope>("season");
   const [status, setStatus] = useState<AnimeStatus | null>(null);
-  const [rating, setRating] = useState<number | null>(null);
+  const [score, setScore] = useState<number | null>(null);
   const [review, setReview] = useState("");
 
   // Shown after publishing a whole-series entry that just turned it completed.
@@ -343,7 +343,7 @@ export const CreateEntry = () => {
           franchiseKey: selectedAnime.franchise_key,
           anchorAnimeId: rootAnchor?.id ?? selectedAnime.id,
           status,
-          rating,
+          score,
           review,
         },
         user.id
@@ -378,7 +378,7 @@ export const CreateEntry = () => {
   };
 
   const canPublish =
-    !!selectedAnime && (!!status || rating != null || !!review.trim());
+    !!selectedAnime && (!!status || score != null || !!review.trim());
 
   // #region Render
   return (
@@ -530,8 +530,8 @@ export const CreateEntry = () => {
           <RatingStep
             // A comparison in progress is about one anime at one level.
             key={`${selectedAnime?.id}:${isFranchiseScope}`}
-            value={rating}
-            onChange={setRating}
+            value={score}
+            onChange={setScore}
             hint="Tap a score. You can still share an entry without one."
             headingLevel="h2"
             rateTarget={rateTarget ?? undefined}

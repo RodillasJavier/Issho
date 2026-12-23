@@ -12,6 +12,7 @@ import { motion } from "framer-motion";
 import { ImageIcon, Pencil, Star } from "lucide-react";
 import { WatchStatusBadge } from "./WatchStatusBadge";
 import type { AnimeStatus, MediaType } from "../types/database.types";
+import { ScoreText } from "./ScoreText";
 
 // #region Types
 export interface ProfileListCardProps {
@@ -25,7 +26,7 @@ export interface ProfileListCardProps {
   status: AnimeStatus;
   /** The title's medium, for the status wording. */
   media: MediaType;
-  rating: number | null;
+  score: number | null;
   /** Franchise-only: "{watched} / {total} in list completed" hint */
   hintLine?: React.ReactNode;
   reviewText: string | null;
@@ -44,7 +45,7 @@ export const ProfileListCard = ({
   metaLine,
   status,
   media,
-  rating,
+  score,
   hintLine,
   reviewText,
   noReviewText,
@@ -100,10 +101,10 @@ export const ProfileListCard = ({
       {/* Fixed height so cards with and without a rating still line up */}
       <div className="mt-2.5 flex min-h-[22px] items-center justify-between gap-2">
         <WatchStatusBadge status={status} media={media} />
-        {rating != null && (
+        {score != null && (
           <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-yellow-400">
             <Star aria-hidden className="size-3.5 fill-current" />
-            {rating}/10
+            <ScoreText score={score} />
             <span className="sr-only">rating</span>
           </span>
         )}

@@ -21,7 +21,7 @@ const entry = (overrides: Partial<Entry> = {}): Entry =>
     anime_id: "anime-1",
     entry_type: "review",
     user_id: "user-1",
-    rating_value: null,
+    score_value: null,
     status_value: null,
     franchise_key: null,
     likes_count: 5,

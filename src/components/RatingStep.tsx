@@ -2,9 +2,9 @@
  * src/components/RatingStep.tsx
  *
  * The rating step shared by the Create composer and the list edit modal: its
- * "Your rating" header, the 1–10 picker, and the "Help me rate" button that
+ * "Your rating" header, the picker, and the "Help me rate" button that
  * swaps the picker for the comparison flow. Accepting a suggestion only calls
- * `onChange`, exactly as tapping a number does — saving is the caller's job.
+ * `onChange`, exactly as picking a rating does — saving is the caller's job.
  */
 import { useEffect, useId, useRef, useState } from "react";
 import { RotateCcw, Scale } from "lucide-react";
@@ -23,8 +23,9 @@ import { RatingPicker } from "./RatingPicker";
 
 // #region Types
 interface RatingStepProps {
+  /** Canonical, 1–100. */
   value: number | null;
-  onChange: (rating: number | null) => void;
+  onChange: (score: number | null) => void;
   /** Copy beside the dial, explaining that a rating is optional. */
   hint: string;
   /** Shown before "Optional" on forms that number this step. */
@@ -87,9 +88,9 @@ export const RatingStep = ({
     setView("comparing");
   };
 
-  const handleChange = (rating: number | null) => {
+  const handleChange = (score: number | null) => {
     setView("picker");
-    onChange(rating);
+    onChange(score);
   };
 
   const showHelp = !!user && !!rateTarget;

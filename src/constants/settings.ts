@@ -3,9 +3,19 @@
  *
  * The sections of the settings page, and their nav copy.
  */
-import { MailIcon, ShieldIcon, UserIcon, type LucideIcon } from "lucide-react";
+import {
+  MailIcon,
+  Settings2Icon,
+  ShieldIcon,
+  UserIcon,
+  type LucideIcon,
+} from "lucide-react";
 
-export type SettingsSectionId = "profile" | "account" | "security";
+export type SettingsSectionId =
+  | "profile"
+  | "account"
+  | "security"
+  | "preferences";
 
 export interface SettingsSection {
   id: SettingsSectionId;
@@ -32,6 +42,12 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     label: "Security",
     description: "Password and sign-in",
     icon: ShieldIcon,
+  },
+  {
+    id: "preferences",
+    label: "Preferences",
+    description: "How ratings look to you",
+    icon: Settings2Icon,
   },
 ];
 

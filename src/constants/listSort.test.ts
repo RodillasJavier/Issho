@@ -17,7 +17,7 @@ const card = (
   lengthLabel: null,
   genres: null,
   status: "watching",
-  rating: null,
+  score: null,
   review: null,
   updatedAt: "2026-01-01T00:00:00.000Z",
   animeId: null,
@@ -77,9 +77,9 @@ describe("sortProfileCards", () => {
 
   it("sorts by rating in both directions", () => {
     const cards = [
-      card({ title: "five", rating: 5 }),
-      card({ title: "nine", rating: 9 }),
-      card({ title: "one", rating: 1 }),
+      card({ title: "five", score: 50 }),
+      card({ title: "nine", score: 90 }),
+      card({ title: "one", score: 10 }),
     ];
 
     expect(titles(sortProfileCards(cards, "rating_hi"))).toEqual([
@@ -98,9 +98,9 @@ describe("sortProfileCards", () => {
     // "Rating: low to high" should surface the worst thing you actually rated,
     // not everything you haven't got round to rating.
     const cards = [
-      card({ title: "unrated", rating: null }),
-      card({ title: "nine", rating: 9 }),
-      card({ title: "one", rating: 1 }),
+      card({ title: "unrated", score: null }),
+      card({ title: "nine", score: 90 }),
+      card({ title: "one", score: 10 }),
     ];
 
     expect(titles(sortProfileCards(cards, "rating_hi")).at(-1)).toBe("unrated");

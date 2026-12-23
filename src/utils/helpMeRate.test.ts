@@ -4,6 +4,9 @@
  * Two halves: what a set of answers is worth (suggestRating), and which
  * questions get asked to collect them (nextComparison), driven end to end by
  * a simulated user who knows their true score.
+ *
+ * The tables read in points out of 10, the default scale; `rated` and `points`
+ * convert to and from canonical scores. The finer scales have their own block.
  */
 import { describe, expect, it } from "vitest";
 import {
@@ -12,6 +15,7 @@ import {
   makeFranchise,
   makeFranchiseListEntry,
 } from "../test/factories";
+import type { RatingScale } from "../types/database.types";
 import { buildProfileListCards, cardsForView } from "./listEntries";
 import {
   INITIAL_HELP_ME_RATE_STATE,
@@ -28,6 +32,7 @@ import type {
   ComparisonAnswer,
   HelpMeRateState,
   RatedComparison,
+  RatingSuggestion,
 } from "./helpMeRate";
 
 const TARGET_GENRES = ["Action", "Fantasy"];
@@ -35,10 +40,10 @@ const SIMILAR = ["Action"];
 const DIFFERENT = ["Romance"];
 
 const rated = (
-  rating: number,
+  points: number,
   overrides: Partial<RatedComparison> = {}
 ): RatedComparison => {
-  const key = overrides.key ?? `r${rating}`;
+  const key = overrides.key ?? `r${points}`;
   return {
     key,
     title: key,
@@ -46,7 +51,7 @@ const rated = (
     coverUrl: null,
     years: [],
     genres: SIMILAR,
-    rating,
+    score: points * 10,
     updatedAt: "2026-01-01T00:00:00.000Z",
     ...overrides,
   };
@@ -59,6 +64,10 @@ const FULL_POOL = Array.from({ length: 10 }, (_, i) => i + 1).flatMap((score) =>
   )
 );
 
+/** A suggestion's scores, in points out of 10. */
+const points = (suggestion: RatingSuggestion | null) =>
+  suggestion?.scores.map((score) => score / 10);
+
 const stateOf = (
   ...answers: [ComparisonAnswer, number][]
 ): HelpMeRateState => ({
@@ -69,22 +78,23 @@ const stateOf = (
   skipped: [],
 });
 
-/** Answers as someone would whose real score is `truth`. */
+/** Answers as someone would whose real score is `truth`, out of 10. */
 const honest =
   (truth: number) =>
-  ({ rating }: RatedComparison): ComparisonAnswer =>
-    truth > rating ? "more" : truth < rating ? "less" : "same";
+  ({ score }: RatedComparison): ComparisonAnswer =>
+    truth * 10 > score ? "more" : truth * 10 < score ? "less" : "same";
 
 const run = (
   pool: RatedComparison[],
   answer: (comparison: RatedComparison) => ComparisonAnswer | "skip",
-  targetGenres = TARGET_GENRES
+  targetGenres = TARGET_GENRES,
+  scale: RatingScale = "point_10"
 ) => {
   let state = INITIAL_HELP_ME_RATE_STATE;
   // Bounded so a selector that never finishes fails instead of hanging.
   for (let turn = 0; turn <= pool.length; turn += 1) {
-    const next = nextComparison(state, pool, targetGenres);
-    if (!next) return { state, suggestion: suggestRating(state) };
+    const next = nextComparison(state, pool, targetGenres, scale);
+    if (!next) return { state, suggestion: suggestRating(state, scale) };
     state = applyAnswer(state, next, answer(next));
   }
   throw new Error("never finished");
@@ -250,18 +260,27 @@ describe("suggestRating", () => {
       scores: [9, 10],
     },
   ])("$why", ({ answers, scores }) => {
-    expect(suggestRating(stateOf(...answers))?.scores).toEqual(scores);
+    expect(points(suggestRating(stateOf(...answers), "point_10"))).toEqual(
+      scores
+    );
   });
 
   it("is rough below three answers, and only then", () => {
-    expect(suggestRating(stateOf(["more", 5], ["less", 7]))?.rough).toBe(true);
     expect(
-      suggestRating(stateOf(["more", 5], ["less", 7], ["same", 6]))?.rough
+      suggestRating(stateOf(["more", 5], ["less", 7]), "point_10")?.rough
+    ).toBe(true);
+    expect(
+      suggestRating(stateOf(["more", 5], ["less", 7], ["same", 6]), "point_10")
+        ?.rough
     ).toBe(false);
   });
 
-  it("never moves up on 'less', or down on 'more'", () => {
-    // Every four answers over a few scores, then one more of each kind. Only
+  it.each<[RatingScale, number]>([
+    ["point_10", 4],
+    // One fewer: a hundred scores to weigh makes each answer ten times slower.
+    ["point_100", 3],
+  ])("never moves up on 'less', or down on 'more', on %s", (scale, length) => {
+    // Every four (or three) answers over a few scores, then one more of each kind. Only
     // once both sides are bounded: before that the score is a placeholder.
     const asked: [ComparisonAnswer, number][] = [3, 7, 8, 9].flatMap((score) =>
       (["more", "less", "same"] as const).map(
@@ -269,13 +288,14 @@ describe("suggestRating", () => {
       )
     );
     const middleOf = (answers: [ComparisonAnswer, number][]) => {
-      const { scores } = suggestRating(stateOf(...answers))!;
+      const { scores } = suggestRating(stateOf(...answers), scale)!;
       return (scores[0] + scores[scores.length - 1]) / 2;
     };
     const wrongWay: unknown[] = [];
-    for (let code = 0; code < asked.length ** 4; code += 1) {
-      const answers = [0, 1, 2, 3].map(
-        (i) => asked[Math.floor(code / asked.length ** i) % asked.length]
+    for (let code = 0; code < asked.length ** length; code += 1) {
+      const answers = Array.from(
+        { length },
+        (_, i) => asked[Math.floor(code / asked.length ** i) % asked.length]
       );
       const kinds = new Set(answers.map(([answer]) => answer));
       if (!kinds.has("more") || !kinds.has("less")) continue;
@@ -293,7 +313,7 @@ describe("suggestRating", () => {
   });
 
   it("suggests nothing without an answer", () => {
-    expect(suggestRating(INITIAL_HELP_ME_RATE_STATE)).toBeNull();
+    expect(suggestRating(INITIAL_HELP_ME_RATE_STATE, "point_10")).toBeNull();
   });
 });
 
@@ -302,7 +322,7 @@ describe("the question flow", () => {
     "finds a true score of %i on a full list in 3 to 5 answers",
     (truth) => {
       const { state, suggestion } = run(FULL_POOL, honest(truth));
-      expect(suggestion?.scores).toEqual([truth]);
+      expect(points(suggestion)).toEqual([truth]);
       expect(state.answered.length).toBeGreaterThanOrEqual(3);
       expect(state.answered.length).toBeLessThanOrEqual(5);
     }
@@ -344,16 +364,17 @@ describe("the question flow", () => {
     const { state, suggestion } = run(pool, honest(6));
     expect(state.answered.length).toBeGreaterThanOrEqual(3);
     expect(new Set(kindsAsked(state))).toEqual(new Set(["different"]));
-    expect(suggestion?.scores).toEqual([6]);
+    expect(points(suggestion)).toEqual([6]);
   });
 
   it("carries on after 'about the same'", () => {
     const first = nextComparison(
       INITIAL_HELP_ME_RATE_STATE,
       FULL_POOL,
-      TARGET_GENRES
+      TARGET_GENRES,
+      "point_10"
     )!;
-    const { state } = run(FULL_POOL, honest(first.rating));
+    const { state } = run(FULL_POOL, honest(first.score / 10));
     expect(state.answered[0].answer).toBe("same");
     expect(state.answered.length).toBeGreaterThanOrEqual(3);
   });
@@ -361,42 +382,43 @@ describe("the question flow", () => {
   it("confirms with a different anime on either side of the best score", () => {
     const state = stateOf(["same", 7]);
     const pool = [5, 6, 7, 8, 9].map((score) => rated(score));
-    const second = nextComparison(state, pool, TARGET_GENRES)!;
+    const second = nextComparison(state, pool, TARGET_GENRES, "point_10")!;
     const third = nextComparison(
       applyAnswer(state, second, honest(7)(second)),
       pool,
-      TARGET_GENRES
+      TARGET_GENRES,
+      "point_10"
     )!;
-    expect([second.rating, third.rating].sort()).toEqual([6, 8]);
+    expect([second.score, third.score].sort()).toEqual([60, 80]);
   });
 
   it("checks a tie with different anime, offering both if it holds", () => {
     const pool = [7, 7, 7, 8, 8, 8].map((score, i) =>
       rated(score, { key: `r${score}-${i}` })
     );
-    const { state, suggestion } = run(pool, ({ rating }) =>
-      rating === 7 ? "more" : "less"
+    const { state, suggestion } = run(pool, ({ score }) =>
+      score === 70 ? "more" : "less"
     );
     expect(state.answered).toHaveLength(5);
-    expect(suggestion?.scores).toEqual([7, 8]);
+    expect(points(suggestion)).toEqual([7, 8]);
   });
 
   it("stops checking a tie once an answer breaks it", () => {
     const pool = [rated(6), rated(7), rated(8), rated(8, { key: "other 8" })];
-    const { state, suggestion } = run(pool, ({ key, rating }) =>
-      key === "other 8" ? "same" : rating <= 7 ? "more" : "less"
+    const { state, suggestion } = run(pool, ({ key, score }) =>
+      key === "other 8" ? "same" : score <= 70 ? "more" : "less"
     );
     expect(state.answered).toHaveLength(3);
-    expect(suggestion?.scores).toEqual([8]);
+    expect(points(suggestion)).toEqual([8]);
   });
 
   it("stops at three when a tie has nothing left to break it", () => {
     const pool = [rated(6), rated(7), rated(8), rated(2)];
-    const { state, suggestion } = run(pool, ({ rating }) =>
-      rating <= 7 ? "more" : "less"
+    const { state, suggestion } = run(pool, ({ score }) =>
+      score <= 70 ? "more" : "less"
     );
     expect(state.answered).toHaveLength(3);
-    expect(suggestion?.scores).toEqual([7, 8]);
+    expect(points(suggestion)).toEqual([7, 8]);
   });
 
   it("prefers the most recently updated anime at a score", () => {
@@ -405,7 +427,12 @@ describe("the question flow", () => {
       rated(7, { key: "new", updatedAt: "2026-06-01T00:00:00.000Z" }),
     ];
     expect(
-      nextComparison(INITIAL_HELP_ME_RATE_STATE, pool, TARGET_GENRES)?.key
+      nextComparison(
+        INITIAL_HELP_ME_RATE_STATE,
+        pool,
+        TARGET_GENRES,
+        "point_10"
+      )?.key
     ).toBe("new");
   });
 
@@ -425,10 +452,10 @@ describe("the question flow", () => {
   it("gives a rough score when skips leave fewer than three", () => {
     const pool = [rated(5), rated(7), rated(9)];
     const { state, suggestion } = run(pool, (comparison) =>
-      comparison.rating === 9 ? "skip" : honest(6)(comparison)
+      comparison.score === 90 ? "skip" : honest(6)(comparison)
     );
     expect(state.answered).toHaveLength(2);
-    expect(suggestion).toEqual({ scores: [6], rough: true });
+    expect(suggestion).toEqual({ scores: [60], rough: true });
   });
 
   it("ends with no suggestion when everything is skipped", () => {
@@ -456,11 +483,78 @@ describe("the question flow", () => {
       });
       expect(state.answered.length).toBeGreaterThanOrEqual(3);
       expect(state.answered.length).toBeLessThanOrEqual(5);
-      const scores = suggestion!.scores;
+      const scores = points(suggestion)!;
       for (const score of scores) {
         expect(Number.isInteger(score) && score >= 1 && score <= 10).toBe(true);
       }
       if (scores.length === 2) expect(scores[1] - scores[0]).toBe(1);
+    }
+  });
+});
+
+describe("on a finer scale", () => {
+  const suggest = (...answers: [ComparisonAnswer, number][]) =>
+    suggestRating(stateOf(...answers), "point_10_decimal")?.scores;
+
+  it.each<{
+    why: string;
+    answers: [ComparisonAnswer, number][];
+    score: number;
+  }>([
+    {
+      why: "lands between two close scores",
+      answers: [
+        ["more", 7.4],
+        ["less", 7.8],
+      ],
+      score: 76,
+    },
+    {
+      why: "picks one rather than offering 7.5 or 7.6",
+      answers: [
+        ["more", 7.4],
+        ["less", 7.7],
+      ],
+      score: 76,
+    },
+    { why: "matches a decimal", answers: [["same", 8.7]], score: 87 },
+    {
+      why: "settles contradictions in between",
+      answers: [
+        ["more", 7.8],
+        ["less", 7.4],
+      ],
+      score: 76,
+    },
+    { why: "goes a little past the best", answers: [["more", 7.4]], score: 80 },
+    {
+      why: "goes a little below the worst",
+      answers: [["less", 7.4]],
+      score: 68,
+    },
+    { why: "leaves room at the top", answers: [["more", 9.4]], score: 98 },
+    { why: "is capped at the top", answers: [["more", 10]], score: 100 },
+    { why: "is floored at the bottom", answers: [["less", 0.1]], score: 1 },
+  ])("$why", ({ answers, score }) => {
+    expect(suggest(...answers)).toEqual([score]);
+  });
+
+  it("gets close to any score within 3 to 5 answers", () => {
+    // Twenty anime, half a point apart: 0.4, 0.9, … 9.9.
+    const pool = Array.from({ length: 20 }, (_, i) =>
+      rated((i * 5 + 4) / 10, { genres: i % 2 ? SIMILAR : DIFFERENT })
+    );
+    for (let truth = 1; truth <= 100; truth += 1) {
+      const { state, suggestion } = run(
+        pool,
+        ({ score }) =>
+          truth > score ? "more" : truth < score ? "less" : "same",
+        TARGET_GENRES,
+        "point_100"
+      );
+      expect(state.answered.length).toBeGreaterThanOrEqual(3);
+      expect(suggestion?.scores).toHaveLength(1);
+      expect(Math.abs(suggestion!.scores[0] - truth)).toBeLessThanOrEqual(5);
     }
   });
 });
@@ -473,15 +567,17 @@ describe("tieBounds", () => {
       ["less", 9],
       ["less", 8]
     );
-    const bounds = tieBounds(answered, [7, 8]);
-    expect(bounds?.worse.rating).toBe(7);
-    expect(bounds?.better.rating).toBe(8);
+    const bounds = tieBounds(answered, [70, 80]);
+    expect(bounds?.worse.score).toBe(70);
+    expect(bounds?.better.score).toBe(80);
   });
 
   it("has none when two 'about the same' answers tie", () => {
     const { answered } = stateOf(["same", 7], ["same", 8], ["more", 5]);
-    expect(suggestRating({ answered, skipped: [] })?.scores).toEqual([7, 8]);
-    expect(tieBounds(answered, [7, 8])).toBeNull();
+    expect(
+      points(suggestRating({ answered, skipped: [] }, "point_10"))
+    ).toEqual([7, 8]);
+    expect(tieBounds(answered, [70, 80])).toBeNull();
   });
 });
 
@@ -545,20 +641,20 @@ describe("toRatedComparisons", () => {
   const season = (
     name: string,
     franchiseKey: number | null,
-    rating: number | null,
+    score: number | null,
     genres = "Action"
   ) => {
     const anime = makeAnime({ name, franchise_key: franchiseKey, genres });
-    return makeAnimeListEntry({ anime_id: anime.id, anime, rating });
+    return makeAnimeListEntry({ anime_id: anime.id, anime, score });
   };
 
   const orphan = makeFranchise({
     anilist_root_id: 20,
     display_title: "Orphan",
   });
-  const titan1 = season("Titan S1", 10, 8, "Action, Drama");
-  const titan2 = season("Titan S2", 10, 9, "Action, Mystery");
-  const solo = season("Solo", null, 6);
+  const titan1 = season("Titan S1", 10, 80, "Action, Drama");
+  const titan2 = season("Titan S2", 10, 87, "Action, Mystery");
+  const solo = season("Solo", null, 60);
   const cards = cardsForView(
     buildProfileListCards(
       [
@@ -566,8 +662,8 @@ describe("toRatedComparisons", () => {
         titan2,
         solo,
         season("Unrated", null, null),
-        makeFranchiseListEntry({ franchise_key: 10, rating: 9 }),
-        makeFranchiseListEntry({ franchise_key: 20, rating: 5 }),
+        makeFranchiseListEntry({ franchise_key: 10, score: 90 }),
+        makeFranchiseListEntry({ franchise_key: 20, score: 50 }),
       ],
       [orphan]
     ),
@@ -580,6 +676,7 @@ describe("toRatedComparisons", () => {
     const pool = toRatedComparisons(
       cards,
       { target: { kind: "anime", anime_id: "elsewhere" }, franchiseKey: null },
+      "point_10",
       {
         franchises: [orphan],
         genreRows: [
@@ -609,6 +706,17 @@ describe("toRatedComparisons", () => {
     ).toEqual([true, false]);
   });
 
+  it("takes each score as the viewer's scale shows it", () => {
+    const scoresOf = (scale: RatingScale) =>
+      toRatedComparisons(
+        cards,
+        { target: { kind: "anime", anime_id: "x" }, franchiseKey: null },
+        scale
+      ).find((c) => c.title === "Titan S2")?.score;
+    expect(scoresOf("point_10")).toBe(90);
+    expect(scoresOf("point_10_decimal")).toBe(87);
+  });
+
   it("leaves out a series' own seasons, and a season's own series", () => {
     for (const target of [
       { kind: "franchise", franchise_key: 10 } as const,
@@ -618,11 +726,9 @@ describe("toRatedComparisons", () => {
     ]) {
       expect(
         titles(
-          toRatedComparisons(
-            cards,
-            { target, franchiseKey: 10 },
-            { franchises: [orphan] }
-          )
+          toRatedComparisons(cards, { target, franchiseKey: 10 }, "point_10", {
+            franchises: [orphan],
+          })
         )
       ).toEqual(["Orphan", "Solo"]);
     }
@@ -631,10 +737,14 @@ describe("toRatedComparisons", () => {
   it("leaves out a series whose metadata didn't load", () => {
     expect(
       titles(
-        toRatedComparisons(cards, {
-          target: { kind: "franchise", franchise_key: 10 },
-          franchiseKey: 10,
-        })
+        toRatedComparisons(
+          cards,
+          {
+            target: { kind: "franchise", franchise_key: 10 },
+            franchiseKey: 10,
+          },
+          "point_10"
+        )
       )
     ).toEqual(["Solo"]);
   });
@@ -642,10 +752,14 @@ describe("toRatedComparisons", () => {
   it("leaves out a standalone show being re-rated", () => {
     expect(
       titles(
-        toRatedComparisons(cards, {
-          target: { kind: "anime", anime_id: solo.anime_id },
-          franchiseKey: null,
-        })
+        toRatedComparisons(
+          cards,
+          {
+            target: { kind: "anime", anime_id: solo.anime_id },
+            franchiseKey: null,
+          },
+          "point_10"
+        )
       )
     ).not.toContain("Solo");
   });

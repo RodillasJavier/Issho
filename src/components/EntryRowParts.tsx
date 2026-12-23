@@ -11,6 +11,7 @@ import { getEntryMediaType } from "../utils/entryDisplay";
 import type { Entry, PublicEntry } from "../types/database.types";
 import { EntryTypeIcon } from "./EntryTypeIcon";
 import { EntryVoteButtons } from "./EntryVoteButtons";
+import { ScoreText } from "./ScoreText";
 
 interface EntryRowPartProps {
   entry: Entry | PublicEntry;
@@ -30,10 +31,10 @@ export const EntryMetaBadges = ({ entry }: EntryRowPartProps) => (
         {statusLabel(entry.status_value, getEntryMediaType(entry))}
       </span>
     )}
-    {entry.rating_value && (
+    {entry.score_value && (
       <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-yellow-500">
         <Star className="size-3 fill-current" />
-        {entry.rating_value}/10
+        <ScoreText score={entry.score_value} />
       </span>
     )}
   </>

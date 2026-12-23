@@ -35,13 +35,13 @@ export interface EntryEditModalProps<TPostSaveProps extends object = object> {
   removeLabel: string;
   removeConfirmText: string;
   initialStatus: AnimeStatus;
-  initialRating: number | null;
+  initialScore: number | null;
   initialReview: string | null;
   /** What the rating step's "Help me rate" compares; omit to leave it out. */
   rateTarget?: RateTarget;
   onUpdate: (updates: {
     status: AnimeStatus;
-    rating: number | null;
+    score: number | null;
     review: string | null;
   }) => Promise<unknown>;
   onRemove: () => Promise<unknown>;
@@ -73,7 +73,7 @@ export const EntryEditModal = <TPostSaveProps extends object = object>({
   removeLabel,
   removeConfirmText,
   initialStatus,
-  initialRating,
+  initialScore,
   initialReview,
   rateTarget,
   onUpdate,
@@ -84,7 +84,7 @@ export const EntryEditModal = <TPostSaveProps extends object = object>({
   postSaveStepProps,
 }: EntryEditModalProps<TPostSaveProps>) => {
   const [status, setStatus] = useState<AnimeStatus>(initialStatus);
-  const [rating, setRating] = useState<number | null>(initialRating);
+  const [score, setScore] = useState<number | null>(initialScore);
   const [review, setReview] = useState<string>(initialReview || "");
   const [showPostSave, setShowPostSave] = useState(false);
 
@@ -93,8 +93,7 @@ export const EntryEditModal = <TPostSaveProps extends object = object>({
   useBodyScrollLock();
 
   const updateMutation = useMutation({
-    mutationFn: () =>
-      onUpdate({ status, rating: rating || null, review: review || null }),
+    mutationFn: () => onUpdate({ status, score, review: review || null }),
     onSuccess: () => {
       onInvalidate();
       const justCompleted =
@@ -207,8 +206,8 @@ export const EntryEditModal = <TPostSaveProps extends object = object>({
         {/* 02 Rating */}
         <section className="mt-8">
           <RatingStep
-            value={rating}
-            onChange={setRating}
+            value={score}
+            onChange={setScore}
             hint={ratingHint}
             stepNumber="02"
             headingLevel="h3"

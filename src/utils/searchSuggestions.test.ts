@@ -155,7 +155,7 @@ describe("buzzSuggestions", () => {
     anime_id: anime.id,
     entry_type: "status_update",
     user_id: userId,
-    rating_value: null,
+    score_value: null,
     status_value: "watching",
     franchise_key: null,
     anime,

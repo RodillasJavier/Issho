@@ -133,7 +133,7 @@ export const FranchisePage = () => {
 
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
         <DetailSidebar
-          rating={franchiseEntry?.rating ?? null}
+          score={franchiseEntry?.score ?? null}
           stats={[{ label: "Releases", value: franchiseMembers.length }]}
           actions={
             <>

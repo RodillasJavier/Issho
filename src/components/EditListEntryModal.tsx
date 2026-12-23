@@ -68,7 +68,7 @@ export const EditListEntryModal = ({
       removeLabel={copy.removeLabel}
       removeConfirmText={copy.removeConfirmText}
       initialStatus={entry.status}
-      initialRating={entry.rating}
+      initialScore={entry.score}
       initialReview={entry.review}
       rateTarget={rateTarget}
       onUpdate={(updates) => updateListEntry(entry, updates)}

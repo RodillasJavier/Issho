@@ -32,6 +32,10 @@ import {
   tieBounds,
 } from "../utils/helpMeRate";
 import { yearRangeLabel } from "../utils/franchise";
+import { formatScore } from "../utils/score";
+import { RATING_SCALES } from "../constants/ratingScale";
+import { useRatingScale } from "../hooks/useRatingScale";
+import { ScoreText } from "./ScoreText";
 import type {
   AnsweredComparison,
   ComparisonAnswer,
@@ -45,8 +49,8 @@ interface HelpMeRateProps {
   rateTarget: RateTarget;
   /** Expected to stay the same for the life of the flow. */
   pool: RatedComparison[];
-  /** The user took a suggested score. */
-  onAccept: (rating: number) => void;
+  /** The user took a suggested score (canonical, like every score here). */
+  onAccept: (score: number) => void;
   onCancel: () => void;
   /** Every comparison was skipped, so there is nothing to suggest. */
   onNoResult: () => void;
@@ -60,8 +64,9 @@ const EYEBROW =
   "font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-zinc-400";
 const BLOCK_BUTTON = `flex h-11 items-center justify-center gap-2 rounded-lg text-sm ${HELP_ME_RATE_BUTTON}`;
 
-/** "a 7", but "an 8". */
-const withArticle = (score: number) => `${score === 8 ? "an" : "a"} ${score}`;
+/** "a 7", but "an 8" (or 8.0, or 80). */
+const withArticle = (rating: string) =>
+  `${rating.startsWith("8") ? "an" : "a"} ${rating}`;
 
 const comparisonCount = (count: number) =>
   `${count} comparison${count === 1 ? "" : "s"}`;
@@ -76,15 +81,24 @@ export const HelpMeRate = ({
   onNoResult,
   disabled = false,
 }: HelpMeRateProps) => {
+  const { scale } = useRatingScale();
+  // The pool's scores are snapped to the scale it was opened on, so the flow
+  // finishes on that one even if the viewer's changes in another tab.
+  const [flowScale] = useState(scale);
   const firstComparison = () =>
-    nextComparison(INITIAL_HELP_ME_RATE_STATE, pool, rateTarget.genres);
+    nextComparison(
+      INITIAL_HELP_ME_RATE_STATE,
+      pool,
+      rateTarget.genres,
+      flowScale
+    );
 
   const [state, setState] = useState(INITIAL_HELP_ME_RATE_STATE);
   // Held rather than derived, so the target's genres loading late can't swap
   // the question out from under the user. Null once it's time for the result.
   const [current, setCurrent] = useState(firstComparison);
 
-  const suggestion = current ? null : suggestRating(state);
+  const suggestion = current ? null : suggestRating(state, flowScale);
 
   // Each step replaces the button that was just pressed, which would drop
   // keyboard and screen-reader users back at the top of the page.
@@ -100,7 +114,7 @@ export const HelpMeRate = ({
   const handleAnswer = (answer: ComparisonAnswer | "skip") => {
     if (!current) return;
     const nextState = applyAnswer(state, current, answer);
-    const next = nextComparison(nextState, pool, rateTarget.genres);
+    const next = nextComparison(nextState, pool, rateTarget.genres, flowScale);
     if (!next && nextState.answered.length === 0) {
       onNoResult();
       return;
@@ -199,7 +213,7 @@ export const HelpMeRate = ({
         {/* Always mounted: a live region only announces changes to it. */}
         <p aria-live="polite" className="sr-only">
           {suggestion &&
-            `Suggested score: ${suggestion.scores.join(" or ")} out of 10`}
+            `Suggested score: ${suggestion.scores.map((score) => formatScore(score, scale)).join(" or ")} out of ${RATING_SCALES[scale].max}`}
         </p>
       </div>
     </div>
@@ -271,10 +285,11 @@ const Result = ({
   /** What the site tracks: "anime" or "manga". */
   noun: string;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
-  onAccept: (rating: number) => void;
+  onAccept: (score: number) => void;
   onStartOver: () => void;
   disabled: boolean;
 }) => {
+  const { scale } = useRatingScale();
   const count = (
     <strong className="font-semibold text-white">
       {comparisonCount(answered.length)}
@@ -290,7 +305,8 @@ const Result = ({
           tabIndex={-1}
           className="mt-3 text-lg font-semibold text-white focus:outline-none"
         >
-          It's between {withArticle(low)} and {withArticle(high)}
+          It's between {withArticle(formatScore(low, scale))} and{" "}
+          {withArticle(formatScore(high, scale))}
         </h4>
         <p className="mt-1.5 text-sm leading-relaxed text-zinc-300">
           <TieExplanation scores={scores} answered={answered} /> Which feels
@@ -303,14 +319,14 @@ const Result = ({
               key={score}
               type="button"
               disabled={disabled}
-              aria-label={`Use ${score} out of 10`}
+              aria-label={`Use ${formatScore(score, scale)} out of ${RATING_SCALES[scale].max}`}
               onClick={() => onAccept(score)}
               className={`flex h-16 items-center justify-center rounded-lg border border-rose-400/40 bg-rose-400/10 font-mono text-3xl leading-none font-semibold text-rose-200 hover:border-rose-400/60 hover:bg-rose-400/20 ${HELP_ME_RATE_BUTTON}`}
             >
-              <span className="inline-flex items-baseline gap-0.5">
-                {score}
-                <span className="text-sm leading-none text-zinc-400">/10</span>
-              </span>
+              <ScoreText
+                score={score}
+                maxClassName="ml-0.5 text-sm leading-none text-zinc-400"
+              />
             </button>
           ))}
         </div>
@@ -339,8 +355,10 @@ const Result = ({
           tabIndex={-1}
           className="font-mono text-5xl leading-none font-semibold text-rose-400 focus:outline-none"
         >
-          {score}
-          <span className="ml-0.5 text-base text-zinc-500">/10</span>
+          <ScoreText
+            score={score}
+            maxClassName="ml-0.5 text-base text-zinc-500"
+          />
         </h4>
         <p className="text-sm leading-relaxed text-zinc-300">
           {rough ? (
@@ -361,7 +379,7 @@ const Result = ({
           className={`bg-rose-500 font-semibold text-white hover:bg-rose-600 @md:col-span-2 ${BLOCK_BUTTON}`}
         >
           <Check aria-hidden className="size-4" />
-          Use {score}
+          Use {formatScore(score, scale)}
         </button>
         <button
           type="button"
@@ -388,11 +406,14 @@ const TieExplanation = ({
   const bounds = tieBounds(answered, scores);
   if (!bounds) return <>Your comparisons point to both.</>;
 
-  const named = ({ title, isSeries, rating }: RatedComparison) => (
+  const named = ({ title, isSeries, score }: RatedComparison) => (
     <>
       <strong className="font-semibold text-white">{title}</strong>
       {isSeries && " as a whole series"} (
-      <strong className="font-semibold text-white">{rating}</strong>)
+      <strong className="font-semibold text-white">
+        <ScoreText score={score} showMax={false} />
+      </strong>
+      )
     </>
   );
   return (
@@ -428,8 +449,10 @@ const ComparisonList = ({ answered }: { answered: AnsweredComparison[] }) => (
               )}
             </p>
             <p className="font-mono text-sm font-semibold text-rose-400">
-              {comparison.rating}
-              <span className="text-[11px] text-zinc-400">/10</span>
+              <ScoreText
+                score={comparison.score}
+                maxClassName="text-[11px] text-zinc-400"
+              />
             </p>
           </li>
         );

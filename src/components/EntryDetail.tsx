@@ -56,6 +56,7 @@ import {
   type PublicEntry,
 } from "../types/database.types";
 import type { ListTarget } from "../types/listEntry";
+import { ScoreText } from "./ScoreText";
 
 interface EntryDetailProps {
   entryId: string;
@@ -204,9 +205,9 @@ export const EntryDetail = ({ entryId }: EntryDetailProps) => {
   const displayStatus = authorLiveEntry
     ? authorLiveEntry.status
     : (data?.status_value ?? null);
-  const displayRating = authorLiveEntry
-    ? authorLiveEntry.rating
-    : (data?.rating_value ?? null);
+  const displayScore = authorLiveEntry
+    ? authorLiveEntry.score
+    : (data?.score_value ?? null);
 
   const seriesTitle = franchiseDisplayTitle(members);
   // #endregion Component Logic
@@ -293,7 +294,7 @@ export const EntryDetail = ({ entryId }: EntryDetailProps) => {
       sourceNote = `Live from ${listOwner} list.`;
     } else if (authorEntryError) {
       sourceNote = `Couldn't load ${listOwner} list — showing the values as posted.`;
-    } else if (!awaitingLive && (displayStatus || displayRating)) {
+    } else if (!awaitingLive && (displayStatus || displayScore)) {
       frozenNote = `As of posting — no longer in ${listOwner} list`;
     }
     if (isMultiEntryFranchise) {
@@ -303,7 +304,7 @@ export const EntryDetail = ({ entryId }: EntryDetailProps) => {
           ? undefined
           : {
               status: authorFranchiseEntry?.status ?? null,
-              rating: authorFranchiseEntry?.rating ?? null,
+              score: authorFranchiseEntry?.score ?? null,
               pending: !franchiseEntryFetched,
             },
         completed: completedSeasons,
@@ -422,11 +423,11 @@ export const EntryDetail = ({ entryId }: EntryDetailProps) => {
           </p>
         ) : (
           <>
-            {data.entry_type === "rating" && data.rating_value ? (
+            {data.entry_type === "rating" && data.score_value ? (
               <p className="text-lg text-zinc-300">
                 Rated{" "}
                 <span className="font-semibold text-accent-line">
-                  {data.rating_value}/10
+                  <ScoreText score={data.score_value} />
                 </span>{" "}
                 at the time of posting
               </p>
@@ -476,7 +477,7 @@ export const EntryDetail = ({ entryId }: EntryDetailProps) => {
           heading={takeHeading}
           status={displayStatus}
           statusControl={isOwnEntry ? listButton : undefined}
-          rating={displayRating}
+          score={displayScore}
           pending={awaitingLive}
           sourceNote={sourceNote}
           frozenNote={frozenNote}

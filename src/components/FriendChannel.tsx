@@ -19,6 +19,7 @@ import { UserAvatar } from "./UserAvatar";
 // #region Types
 import type { AnimeStatus } from "../types/database.types";
 import type { Entry, Profile } from "../types/database.types";
+import { ScoreText } from "./ScoreText";
 
 interface FriendChannelProps {
   friend: Profile;
@@ -127,10 +128,10 @@ const FriendChannelCard = ({ entry }: { entry: Entry }) => {
               {statusLabel(entry.status_value, getEntryMediaType(entry))}
             </span>
           )}
-          {entry.rating_value && (
+          {entry.score_value && (
             <span className="inline-flex items-center gap-1 text-xs font-semibold text-yellow-500">
               <Star className="size-3 fill-current" />
-              {entry.rating_value}
+              <ScoreText score={entry.score_value} showMax={false} />
             </span>
           )}
         </div>

@@ -125,29 +125,29 @@ insert into public.anime (
 -- #region Activity
 -- One entry each from Bob (a friend, so Alice sees it) and Carol (a stranger,
 -- so Alice must not) — the pair the visibility assertions hinge on.
-insert into public.entries (id, anime_id, entry_type, user_id, content, rating_value)
+insert into public.entries (id, anime_id, entry_type, user_id, content, score_value)
 values
   ('ccccccc1-0000-0000-0000-000000000001',
    'aaaaaaaa-0000-0000-0000-000000000001', 'review',
    '22222222-2222-2222-2222-222222222222',
-   'Bob thinks season one holds up.', 8),
+   'Bob thinks season one holds up.', 80),
   ('ccccccc1-0000-0000-0000-000000000002',
    'bbbbbbbb-0000-0000-0000-000000000001', 'review',
    '33333333-3333-3333-3333-333333333333',
-   'Carol on the standalone film. Alice must never see this.', 6),
+   'Carol on the standalone film. Alice must never see this.', 60),
   -- Bob again, on the manga site: Alice sees it there and only there.
   ('ccccccc1-0000-0000-0000-000000000003',
    'dddddddd-0000-0000-0000-000000000001', 'review',
    '22222222-2222-2222-2222-222222222222',
-   'Bob is reading the test manga.', 9);
+   'Bob is reading the test manga.', 90);
 
-insert into public.user_anime_entries (user_id, anime_id, status, rating)
+insert into public.user_anime_entries (user_id, anime_id, status, score)
 values
   ('22222222-2222-2222-2222-222222222222',
    'aaaaaaaa-0000-0000-0000-000000000001',
-   'completed', 8),
+   'completed', 80),
   -- Stored as `watching`: the manga site words that status "Reading".
   ('22222222-2222-2222-2222-222222222222',
    'dddddddd-0000-0000-0000-000000000001',
-   'watching', 9);
+   'watching', 90);
 -- #endregion Activity

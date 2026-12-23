@@ -67,6 +67,7 @@ data or wrong grouping rather than a crash:
 | `utils/franchise.ts` | Group-key precedence and the year/name-length sort. |
 | `api/animeMapping.ts` | Fallback chains feeding NOT NULL and externally-keyed columns. Shared with `scripts/backfill-anilist.ts`. |
 | `services/supabase/entries.ts` | Vote-delta arithmetic patched from three call sites; a wrong delta drifts silently. |
+| `utils/score.ts`, `RatingPicker.tsx` | Every rating is converted on its way in and out. A slip shows or stores the wrong number, and nothing throws. |
 | `constants/listSort.ts` | Unrated cards must sink to the bottom in *both* directions. |
 | `context/AuthProvider.tsx`, `pages/SettingsPage.tsx` | Regression cover for the auth-initialization bug (see below). |
 

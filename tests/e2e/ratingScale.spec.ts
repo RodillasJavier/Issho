@@ -12,13 +12,15 @@ import { USERS, signIn } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
+// Seasons, not series: calendar.spec.ts leaves bob with an unrated series row.
+const BOB_LIST_URL = `/profile/${USERS.bob.username}?view=seasons`;
 const BOB_ENTRY_URL = "/entry/ccccccc1-0000-0000-0000-000000000001";
 
 test("switching scale re-reads existing ratings, and a new one is stored", async ({
   page,
 }) => {
   await signIn(page, "bob");
-  await page.goto(`/profile/${USERS.bob.username}`);
+  await page.goto(BOB_LIST_URL);
   await expect(page.getByText("8/10").first()).toBeVisible({ timeout: 15_000 });
 
   await page.goto("/settings?tab=preferences");
@@ -33,7 +35,7 @@ test("switching scale re-reads existing ratings, and a new one is stored", async
   await expect(stars).toBeChecked();
 
   // A full load, so this reads the saved preference and not the cache.
-  await page.goto(`/profile/${USERS.bob.username}`);
+  await page.goto(BOB_LIST_URL);
   await expect(page.getByText("4/5").first()).toBeVisible({ timeout: 15_000 });
 
   await page.getByRole("button", { name: /edit/i }).first().click();

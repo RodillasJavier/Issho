@@ -53,7 +53,7 @@ Issho is a community-driven platform for anime watchers to track, rate, and disc
 
 ## Installation
 
-Prerequisites: Node.js and npm, a running [Docker](https://www.docker.com/get-started/) installation, and the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started).
+Prerequisites: Node.js 24 and npm, a running [Docker](https://www.docker.com/get-started/) installation, and the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started).
 
 1. Clone the repository:
 
@@ -92,7 +92,7 @@ Prerequisites: Node.js and npm, a running [Docker](https://www.docker.com/get-st
 Run `supabase stop` when you are done with the local stack.
 
 ## Usage
-1. **Sign Up/Sign In** - Create an account or log in to get started
+1. **Sign Up/Sign In** - Create an account or log in to get started. The local Supabase stack sends confirmation emails to [Mailpit](http://127.0.0.1:54424).
 2. **Browse Anime** - Explore the anime database, sourced live from AniList and grouped into franchises
 3. **Create Entries** - Add reviews, ratings, or status updates for any anime
 4. **Engage** - Vote and comment on entries, right from the feed or the entry itself

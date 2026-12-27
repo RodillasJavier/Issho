@@ -8,6 +8,8 @@
  */
 import { Link } from "react-router";
 import {
+  franchiseHero,
+  franchiseLeadMember,
   groupHref,
   groupTitle,
   yearRangeLabel,
@@ -25,7 +27,7 @@ interface FranchiseCardProps {
 
 // #region Render
 export const FranchiseCard = ({ group }: FranchiseCardProps) => {
-  const lead = group.members[0];
+  const lead = franchiseLeadMember(group.members)!;
   const isFranchise = group.members.length > 1;
 
   const yearRange = yearRangeLabel(
@@ -36,6 +38,7 @@ export const FranchiseCard = ({ group }: FranchiseCardProps) => {
 
   const href = groupHref(group);
   const title = groupTitle(group);
+  const { coverUrl } = franchiseHero(group.members);
   const badge = isFranchise ? "Series" : (lead.year?.toString() ?? null);
   const isManga = lead.media_type === "manga";
   const metaLine = isFranchise
@@ -55,9 +58,9 @@ export const FranchiseCard = ({ group }: FranchiseCardProps) => {
       className="group block overflow-hidden rounded-xl border border-zinc-800 bg-[#101014] shadow-sm shadow-black/20 transition-colors hover:border-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
     >
       <div className="relative overflow-hidden bg-zinc-900">
-        {lead.cover_image_url ? (
+        {coverUrl ? (
           <img
-            src={lead.cover_image_url}
+            src={coverUrl}
             alt={title}
             loading="lazy"
             decoding="async"

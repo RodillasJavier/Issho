@@ -2,7 +2,7 @@
  * src/pages/FranchisePage.tsx
  *
  * Series landing page (route /series/:franchiseKey): a full-bleed hero built
- * from the franchise's root member, a sticky sidebar with series-level
+ * from the series' lead season, a sticky sidebar with series-level
  * tracking and a "Seasons & films" list linking to each season, and the
  * series-level community feed.
  */
@@ -13,8 +13,8 @@ import { Plus } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { useFranchiseMembers } from "../hooks/useFranchiseMembers";
 import {
-  franchiseDisplayTitle,
-  franchiseRootMember,
+  franchiseHero,
+  franchiseLeadMember,
   yearRangeLabel,
 } from "../utils/franchise";
 import { splitGenres } from "../utils/anime";
@@ -104,16 +104,16 @@ export const FranchisePage = () => {
     return <div className="text-gray-400">This series has no seasons yet.</div>;
   }
 
-  const title = franchiseDisplayTitle(franchiseMembers) ?? "Series";
-  const root = franchiseRootMember(franchiseMembers, franchiseKey)!;
-  const bannerUrl = root.banner_image_url ?? root.cover_image_url ?? null;
+  const lead = franchiseLeadMember(franchiseMembers)!;
+  const title = lead.name;
+  const { bannerUrl, description } = franchiseHero(franchiseMembers);
   const yearRange = yearRangeLabel(
     franchiseMembers
       .map((member) => member.year)
       .filter((year): year is number => year != null)
   );
-  const subtitle = [root.name_japanese, yearRange].filter(Boolean).join(" · ");
-  const genres = splitGenres(root.genres);
+  const subtitle = [lead.name_japanese, yearRange].filter(Boolean).join(" · ");
+  const genres = splitGenres(lead.genres);
 
   return (
     <div className="flex flex-col gap-10">
@@ -128,7 +128,7 @@ export const FranchisePage = () => {
           ) : undefined
         }
         genres={genres}
-        description={root.description}
+        description={description}
       />
 
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">

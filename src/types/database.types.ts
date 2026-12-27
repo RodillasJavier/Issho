@@ -85,11 +85,11 @@ export interface AnimeInsert {
 export interface Franchise {
   anilist_root_id: number; // AniList id of the chain root; the /series/:key value
   title: string | null; // The root's own title (often an OVA — a poor headline)
-  display_title: string | null; // Earliest TV member's title — what the UI shows
+  display_title: string | null; // Lead season's title (see franchiseLeadMember) — what the UI shows
   member_count: number;
   first_year: number | null;
   last_year: number | null;
-  cover_image_url: string | null; // Flagship member's art, matching display_title
+  cover_image_url: string | null; // Lead season's art, matching display_title
   banner_image_url: string | null;
 }
 
@@ -104,6 +104,7 @@ export interface Entry {
   status_value: AnimeStatus | null; // For "status_update" entries
   franchise_key: number | null; // Set when the entry is about a whole series
   anime?: Anime; // When joined (the anchor season for series entries)
+  franchise?: Franchise; // When joined, on series entries only
   profile?: Profile; // When joined
   likes_count?: number; // When aggregated
   dislikes_count?: number; // When aggregated
@@ -237,6 +238,7 @@ export interface Notification {
   entry?:
     | (Pick<Entry, "id" | "entry_type" | "franchise_key"> & {
         anime?: Pick<Anime, "id" | "name" | "franchise_title"> | null;
+        franchise?: Pick<Franchise, "display_title">;
       })
     | null;
   comment?: Pick<Comment, "id" | "content" | "is_spoiler"> | null;

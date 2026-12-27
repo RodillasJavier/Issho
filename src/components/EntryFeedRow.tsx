@@ -10,7 +10,11 @@
  */
 import { Link } from "react-router";
 import { formatRelativeTime } from "../utils/formatRelativeTime";
-import { getEntryAnimeTitle, getEntryAuthorLabel } from "../utils/entryDisplay";
+import {
+  getEntryAnimeTitle,
+  getEntryAuthorLabel,
+  getEntryCoverUrl,
+} from "../utils/entryDisplay";
 import { useAuth } from "../hooks/useAuth";
 import { EntryAuthorAvatar } from "./EntryAuthorAvatar";
 import { EntryMetaBadges, EntryVotes } from "./EntryRowParts";
@@ -22,6 +26,7 @@ interface EntryFeedRowProps {
 
 export const EntryFeedRow = ({ entry }: EntryFeedRowProps) => {
   const { user } = useAuth();
+  const coverUrl = getEntryCoverUrl(entry);
 
   return (
     <div className="group grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5 rounded-md border border-neutral-800 bg-neutral-950 py-2 pr-4 pl-2 transition-colors hover:border-rose-400/40">
@@ -30,9 +35,9 @@ export const EntryFeedRow = ({ entry }: EntryFeedRowProps) => {
         className="col-start-1 row-start-1 flex min-w-0 items-center gap-3.5 sm:row-span-2"
       >
         <div className="flex aspect-2/3 w-13 shrink-0 items-center justify-center overflow-hidden rounded bg-neutral-900 text-[10px] text-neutral-600 sm:aspect-video sm:w-24">
-          {entry.anime?.cover_image_url ? (
+          {coverUrl ? (
             <img
-              src={entry.anime.cover_image_url}
+              src={coverUrl}
               alt=""
               loading="lazy"
               decoding="async"

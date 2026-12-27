@@ -9,7 +9,11 @@
 import { Link } from "react-router";
 import { Check, Play, Star } from "lucide-react";
 import { statusLabel } from "../constants/animeStatus";
-import { getEntryMediaType } from "../utils/entryDisplay";
+import {
+  getEntryAnimeTitle,
+  getEntryCoverUrl,
+  getEntryMediaType,
+} from "../utils/entryDisplay";
 import {
   getEntryActivityLabel,
   getEntryTypeLabel,
@@ -93,6 +97,7 @@ const FriendChannelCard = ({ entry }: { entry: Entry }) => {
   const statusColor = entry.status_value
     ? STATUS_TEXT_COLORS[entry.status_value]
     : "text-neutral-400";
+  const coverUrl = getEntryCoverUrl(entry);
 
   return (
     <Link
@@ -100,12 +105,8 @@ const FriendChannelCard = ({ entry }: { entry: Entry }) => {
       className="group flex min-w-0 gap-3 rounded-xl border border-neutral-800 bg-neutral-950 p-3 transition-colors hover:border-neutral-700"
     >
       <div className="size-[88px] shrink-0 overflow-hidden rounded-lg bg-neutral-900">
-        {entry.anime?.cover_image_url ? (
-          <img
-            src={entry.anime.cover_image_url}
-            alt=""
-            className="h-full w-full object-cover"
-          />
+        {coverUrl ? (
+          <img src={coverUrl} alt="" className="h-full w-full object-cover" />
         ) : null}
       </div>
       <div className="flex min-w-0 flex-1 flex-col py-0.5">
@@ -113,7 +114,7 @@ const FriendChannelCard = ({ entry }: { entry: Entry }) => {
           {getEntryTypeLabel(entry.entry_type)}
         </p>
         <p className="mt-1 line-clamp-2 text-sm font-semibold leading-5 text-white transition-colors group-hover:text-rose-300">
-          {entry.anime?.name ?? "Unknown Anime"}
+          {getEntryAnimeTitle(entry)}
         </p>
         <div className="mt-auto flex items-center justify-between gap-2 pt-2">
           {entry.status_value && (

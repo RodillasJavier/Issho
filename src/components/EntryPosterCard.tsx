@@ -22,6 +22,7 @@ import { useAuth } from "../hooks/useAuth";
 import { cn } from "../styles/tokens";
 import {
   getEntryAnimeTitle,
+  getEntryCoverUrl,
   getEntryAuthorLabel,
   getEntryMediaType,
 } from "../utils/entryDisplay";
@@ -48,6 +49,7 @@ export const EntryPosterCard = ({ entry }: EntryPosterCardProps) => {
   const isYou = hasAuthor(entry) && entry.user_id === user?.id;
 
   const title = getEntryAnimeTitle(entry);
+  const coverUrl = getEntryCoverUrl(entry);
   const status = entry.status_value;
   const media = getEntryMediaType(entry);
   // Anything with text gets the quote treatment; the rest get the band.
@@ -61,9 +63,9 @@ export const EntryPosterCard = ({ entry }: EntryPosterCardProps) => {
       to={`/entry/${entry.id}`}
       className="group relative block aspect-2/3 overflow-hidden rounded-lg border border-neutral-800 bg-neutral-900 transition-colors hover:border-rose-400/50 focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none"
     >
-      {entry.anime?.cover_image_url ? (
+      {coverUrl ? (
         <img
-          src={entry.anime.cover_image_url}
+          src={coverUrl}
           alt=""
           loading="lazy"
           decoding="async"

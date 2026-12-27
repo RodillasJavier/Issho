@@ -2,13 +2,13 @@
  * src/hooks/useProfileListCards.ts
  *
  * One site's half of a user's list as series-level cards: the list fetch
- * (both sites, one cache), narrowed to the medium asked for, the metadata for
- * any series tracked with none of its seasons in the list, and the cards
- * built from both. Shared by the profile page and "Help me rate" so the two
- * always agree on what is in a list, and share one cache.
+ * (both sites, one cache), narrowed to the medium asked for, the series-level
+ * metadata for every series in it, and the cards built from both. Shared by
+ * the profile page and "Help me rate" so the two always agree on what is in a
+ * list, and share one cache.
  */
 import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   fetchUserListEntries,
   userListQueryKey,
@@ -17,8 +17,8 @@ import { fetchFranchises } from "../services/supabase/franchises";
 import { ANIME_METADATA_STALE_TIME } from "./useFranchiseMembers";
 import {
   buildProfileListCards,
-  franchiseKeysNeedingMembers,
   listEntriesForMedia,
+  seriesFranchiseKeys,
 } from "../utils/listEntries";
 import type { MediaType } from "../types/database.types";
 
@@ -54,35 +54,48 @@ export const useProfileListCards = (
     [allListEntries, media]
   );
 
-  // Series tracked with none of their seasons in the list carry no metadata of
-  // their own. The franchises view derives title/art/year span in SQL, so this
-  // is one small row per series rather than every member anime.
-  const orphanFranchiseKeys = useMemo(
-    () => franchiseKeysNeedingMembers(listEntries ?? []),
+  // What a series is called and pictured with depends on all its members, not
+  // just the ones in this list. The franchises view derives that in SQL, so
+  // this is one small row per series rather than every member anime.
+  const franchiseKeys = useMemo(
+    () => seriesFranchiseKeys(listEntries ?? []),
     [listEntries]
   );
 
-  const { data: orphanFranchises, isLoading: orphansLoading } = useQuery({
-    queryKey: ["franchises", orphanFranchiseKeys],
-    queryFn: () => fetchFranchises(orphanFranchiseKeys),
-    enabled: enabled && orphanFranchiseKeys.length > 0,
+  const {
+    data: franchises,
+    isLoading,
+    isPlaceholderData,
+  } = useQuery({
+    queryKey: ["franchises", franchiseKeys],
+    queryFn: () => fetchFranchises(franchiseKeys),
+    enabled: enabled && franchiseKeys.length > 0,
     // Public metadata that only changes on import; without a stale time every
     // switch back from the manga site (where there are no keys) refetches.
     staleTime: staleTime ?? ANIME_METADATA_STALE_TIME,
+    // Adding or removing one title changes the key; without this every other
+    // series would lose its name and cover until the new set arrived.
+    placeholderData: keepPreviousData,
   });
 
   const seriesCards = useMemo(
-    () => buildProfileListCards(listEntries ?? [], orphanFranchises ?? []),
-    [listEntries, orphanFranchises]
+    () => buildProfileListCards(listEntries ?? [], franchises ?? []),
+    [listEntries, franchises]
   );
 
   return {
     listEntries,
     listLoading,
     listError,
-    orphanFranchiseKeys,
-    orphanFranchises,
-    orphansLoading,
+    franchises,
+    // Placeholder rows only mean "loading" while there are keys to load: a
+    // manga list has none, so its query never runs to replace them.
+    franchisesLoading:
+      franchiseKeys.length > 0 && (isLoading || isPlaceholderData),
+    // The cards' titles (so search and sort) are settled once this is true.
+    franchisesSettled:
+      franchiseKeys.length === 0 ||
+      (franchises !== undefined && !isPlaceholderData),
     seriesCards,
   };
 };

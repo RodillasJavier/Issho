@@ -106,6 +106,7 @@ const setup = (
   signedIn = true
 ) => {
   vi.mocked(fetchUserListEntries).mockResolvedValue(entries);
+  vi.mocked(fetchFranchises).mockResolvedValue([]);
   ({ queryClient } = renderWithProviders(<Harness {...props} />, {
     auth: { user: signedIn ? testUser() : null },
   }));

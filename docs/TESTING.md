@@ -64,7 +64,7 @@ data or wrong grouping rather than a crash:
 | `services/anilistFranchise.ts` | Decides which seasons the UI treats as one show. The one-hop `PARENT` attach is guarded by a reciprocal `SIDE_STORY` check; without it, spin-offs merge into their parent franchise. |
 | `utils/listEntries.ts` | The `isFranchise` predicate fans out into eight card fields. Also pins that a series status is derived but a series rating never is. |
 | `userLists.seriesStatusFor` ↔ `deriveSeriesStatus` | One product rule in two files with no shared code. Both must refuse to infer `completed`. |
-| `utils/franchise.ts` | Group-key precedence and the year/name-length sort. |
+| `utils/franchise.ts` | Group-key precedence, the year/name-length sort, and which season stands for a series. The `franchises` view repeats that last rule in SQL, checked in `tests/rls/publicAccess.test.ts`. |
 | `api/animeMapping.ts` | Fallback chains feeding NOT NULL and externally-keyed columns. Shared with `scripts/backfill-anilist.ts`. |
 | `services/supabase/entries.ts` | Vote-delta arithmetic patched from three call sites; a wrong delta drifts silently. |
 | `utils/score.ts`, `RatingPicker.tsx` | Every rating is converted on its way in and out. A slip shows or stores the wrong number, and nothing throws. |

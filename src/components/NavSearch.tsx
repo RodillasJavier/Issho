@@ -1,15 +1,16 @@
 /**
  * src/components/NavSearch.tsx
  *
- * The desktop navbar's search, sitting where the "Anime" item used to. At
- * rest it's just an icon; hovering the navbar grows it into a box with a
- * Browse segment; focusing it widens it further and opens a dropdown of
- * suggestions over a page scrim. (The other nav labels fold away meanwhile —
- * pure CSS in the Navbar, keyed on focus inside its `data-nav-search` slot.)
+ * The desktop navbar's search, last in the nav pill. At rest it's just an
+ * icon; hovering the navbar grows it into a box; focusing it widens it
+ * further and opens a dropdown of suggestions over a page scrim. (The other
+ * nav labels fold away meanwhile — pure CSS in the Navbar, keyed on this
+ * component's `data-nav-search` wrapper: focus inside it, or "results" while
+ * the box stays open.)
  *
  * On /search itself there's no dropdown: the box *is* that page's search
- * field, bound to `?q=` (the page renders the results), so it stays rose-
- * tinted and shows the query while you're there.
+ * field, bound to `?q=` (the page renders the results), so with something
+ * typed it stays open, rose-tinted, showing the query.
  */
 import {
   useEffect,
@@ -52,7 +53,8 @@ export const NavSearch = (props: NavSearchProps) => {
 // #region Focus tracking
 /**
  * Focus-within as state: true while focus is anywhere in the wrapper, so
- * moving from the box to Browse or a dropdown chip doesn't count as leaving.
+ * moving from the box to its clear button or a dropdown chip doesn't count as
+ * leaving.
  */
 function useFocusWithin() {
   const [active, setActive] = useState(false);
@@ -122,8 +124,9 @@ const DropdownNavSearch = ({ inputRef }: NavSearchProps) => {
   return (
     <div
       {...wrapperProps}
+      data-nav-search=""
       onKeyDown={(event) => {
-        // Escape closes from anywhere inside — the box, a chip, Browse.
+        // Escape closes from anywhere inside — the box, a chip, a row.
         if (event.key === "Escape" && !isComposingKey(event)) {
           event.preventDefault();
           (document.activeElement as HTMLElement | null)?.blur();
@@ -166,7 +169,7 @@ const DropdownNavSearch = ({ inputRef }: NavSearchProps) => {
             onMouseDown={(event) => event.preventDefault()}
             // Opaque, so no backdrop blur (unlike surface.floatingPanel) —
             // there's nothing to see through it, only cost.
-            className="absolute top-full left-1/2 mt-3 w-150 max-w-[calc(100vw-2rem)] -translate-x-1/2 overflow-hidden rounded-3xl border border-line bg-surface text-sm shadow-[0_24px_60px_rgba(0,0,0,0.7)]"
+            className="absolute top-full left-1/2 mt-3 w-136 max-w-[calc(100vw-2rem)] lg:w-150 -translate-x-1/2 overflow-hidden rounded-3xl border border-line bg-surface text-sm shadow-[0_24px_60px_rgba(0,0,0,0.7)]"
           >
             <div className="max-h-[calc(100dvh-7rem)] overflow-y-auto">
               <SearchSuggestions
@@ -192,8 +195,8 @@ const DropdownNavSearch = ({ inputRef }: NavSearchProps) => {
 
 // #region /search mode
 const SearchPageNavSearch = ({ inputRef }: NavSearchProps) => {
-  const { query, setQuery, settledQuery, handleKeyDown, browseActive } =
-    useSearchPageBox();
+  const { query, setQuery, settledQuery, handleKeyDown } = useSearchPageBox();
+  const hasQuery = query.trim() !== "";
   const { mode } = useMediaMode();
   const { active, wrapperProps } = useFocusWithin();
   // Only this term's AniList request — not an older one still waiting out a
@@ -205,15 +208,14 @@ const SearchPageNavSearch = ({ inputRef }: NavSearchProps) => {
     }) + useIsFetching({ queryKey: animeCatalogQueryKey, exact: true });
 
   return (
-    <div {...wrapperProps}>
+    <div {...wrapperProps} data-nav-search={hasQuery ? "results" : ""}>
       <SearchPill
-        tone={active ? "focused" : "page"}
+        tone={active ? "focused" : hasQuery ? "results" : "collapsed"}
         value={query}
         onValueChange={setQuery}
         onKeyDown={handleKeyDown}
         inputRef={inputRef}
-        loading={!browseActive && fetching > 0}
-        browseActive={browseActive}
+        loading={hasQuery && fetching > 0}
         inputProps={{ "aria-controls": "search-results" }}
       />
     </div>

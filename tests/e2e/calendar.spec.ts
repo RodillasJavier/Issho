@@ -28,14 +28,22 @@ const media = (id: number, romaji: string) => ({
   relations: { edges: [] },
 });
 
-/** Answers the calendar's two queries; returns how many times it was asked. */
+/** The week the schedule test looks at: June 1st 2026 is a Monday. */
+const WEEK_START = new Date(2026, 5, 1).getTime() / 1000;
+
+/**
+ * Answers the calendar's two queries; returns how many times it was asked.
+ * `testWeek` counts WEEK_START's week alone, since the feed asks for the
+ * current one.
+ */
 const mockAniList = async (page: Page) => {
-  const requests = { week: 0, season: 0 };
+  const requests = { week: 0, testWeek: 0, season: 0 };
   await page.route("https://graphql.anilist.co/**", async (route) => {
     const { query, variables } = route.request().postDataJSON();
     const done = { hasNextPage: false };
     if (query.includes("airingSchedules")) {
       requests.week += 1;
+      if (variables.after + 1 === WEEK_START) requests.testWeek += 1;
       // Noon on the first and second days of whichever week was asked for.
       const noon = variables.after + 1 + 12 * 3600;
       const airingSchedules = [
@@ -85,12 +93,13 @@ test("a signed-out visitor is asked to sign in, and AniList isn't called", async
   await page.goto("/");
   await page
     .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name: "Calendar" })
+    .getByRole("link", { name: "Browse" })
     .click();
+  await page.getByRole("link", { name: "Airing calendar" }).click();
 
   await expect(page).toHaveURL("/calendar");
   await expect(page.getByText("Sign in to see what's airing")).toBeVisible();
-  expect(requests).toEqual({ week: 0, season: 0 });
+  expect(requests).toEqual({ week: 0, testWeek: 0, season: 0 });
 });
 
 test("the week shows followed shows, sets a status, and survives Back", async ({
@@ -132,7 +141,20 @@ test("the week shows followed shows, sets a status, and survives Back", async ({
   ).toBeVisible();
 
   // The same week the whole time, so one request covered all of it.
-  expect(requests.week).toBe(1);
+  expect(requests.testWeek).toBe(1);
+});
+
+test("the feed charts the week's followed shows and leads to the calendar", async ({
+  page,
+}) => {
+  await mockAniList(page);
+  await signIn(page, "bob");
+
+  // Season two airs once in any mocked week, and bob finished season one.
+  const card = page.getByRole("link", { name: /Airing calendar/ });
+  await expect(card).toContainText("1 episode this week");
+  await card.click();
+  await expect(page).toHaveURL("/calendar");
 });
 
 test("the season lineup keeps its filters and page through Back", async ({

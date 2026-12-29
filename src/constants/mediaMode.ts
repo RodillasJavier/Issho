@@ -23,6 +23,9 @@ export const isMediaMode = isOneOf<MediaType>(
 
 export const MEDIA_MODE_STORAGE_KEY = "issho.mediaMode";
 
+/** Only anime airs on a schedule, so only its site links to the calendar. */
+export const hasAiringCalendar = (mode: MediaType): boolean => mode === "anime";
+
 /**
  * Pages that belong to one site: those showing one particular title, and the
  * airing calendar, which only anime has. Switching site from one of these

@@ -26,9 +26,9 @@ export interface CalendarMatches {
   retry: () => void;
 }
 
-export function useCalendarMatches(): CalendarMatches {
-  const catalog = useAnimeCatalog();
-  const list = useListStatusLookup();
+export function useCalendarMatches(enabled = true): CalendarMatches {
+  const catalog = useAnimeCatalog(enabled);
+  const list = useListStatusLookup(enabled);
   const { entryOfAnime, statusOfSeries } = list;
 
   const byAnilistId = useMemo(() => {

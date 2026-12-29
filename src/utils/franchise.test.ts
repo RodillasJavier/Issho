@@ -3,14 +3,15 @@ import { describe, expect, it } from "vitest";
 import { makeAnime, makeAnimeListEntry } from "../test/factories";
 import {
   franchiseDisplayTitle,
-  franchiseRootMember,
+  franchiseHero,
+  franchiseLeadMember,
   groupAnimeByFranchise,
   groupUserEntriesByFranchise,
   yearRangeLabel,
 } from "./franchise";
 
 describe("franchiseDisplayTitle", () => {
-  it("prefers the earliest TV member over the chain root", () => {
+  it("prefers the earliest main season over the chain root", () => {
     // The root is often an OVA — a stable key but a poor headline.
     const title = franchiseDisplayTitle([
       makeAnime({ name: "No Regrets", format: "OVA" }),
@@ -38,22 +39,162 @@ describe("franchiseDisplayTitle", () => {
   });
 });
 
-describe("franchiseRootMember", () => {
-  it("finds the member whose anilist_id is the franchise key", () => {
-    const root = makeAnime({ anilist_id: 100, name: "Root" });
-    const other = makeAnime({ anilist_id: 101, name: "Sequel" });
+describe("franchiseLeadMember", () => {
+  const nameOfLead = (members: Parameters<typeof franchiseLeadMember>[0]) =>
+    franchiseLeadMember(members)?.name;
 
-    expect(franchiseRootMember([other, root], 100)).toBe(root);
+  it("counts a streaming-first season as a main season", () => {
+    // SAKAMOTO DAYS: season one streamed (ONA), a later one airs on TV.
+    expect(
+      nameOfLead([
+        makeAnime({ name: "Season 2", format: "TV", year: 2027 }),
+        makeAnime({ name: "Season 1", format: "ONA", year: 2025 }),
+      ])
+    ).toBe("Season 1");
   });
 
-  it("falls back to the first member when the root isn't present locally", () => {
-    const first = makeAnime({ anilist_id: 101 });
-    expect(franchiseRootMember([first], 100)).toBe(first);
-    expect(franchiseRootMember([first], null)).toBe(first);
+  it("counts a short-episode season as a main season", () => {
+    // Saiki K.: season one is TV_SHORT, season two is TV.
+    expect(
+      nameOfLead([
+        makeAnime({ name: "Season 2", format: "TV", year: 2018 }),
+        makeAnime({ name: "Season 1", format: "TV_SHORT", year: 2016 }),
+      ])
+    ).toBe("Season 1");
+  });
+
+  it("isn't swayed by the chain root", () => {
+    // ONE PIECE: AniList's chain starts at a 2024 ONA one-shot.
+    expect(
+      nameOfLead([
+        makeAnime({
+          name: "MONSTERS",
+          format: "ONA",
+          year: 2024,
+          anilist_id: 167404,
+          franchise_key: 167404,
+        }),
+        makeAnime({
+          name: "ONE PIECE",
+          format: "TV",
+          year: 1999,
+          anilist_id: 21,
+          franchise_key: 167404,
+        }),
+      ])
+    ).toBe("ONE PIECE");
+  });
+
+  it("passes over an earlier film or OVA", () => {
+    expect(
+      nameOfLead([
+        makeAnime({ name: "Pilot OVA", format: "OVA", year: 2010 }),
+        makeAnime({ name: "The Show", format: "TV", year: 2013 }),
+      ])
+    ).toBe("The Show");
+  });
+
+  it("falls back to the earliest member when there is no main season", () => {
+    expect(
+      nameOfLead([
+        makeAnime({ name: "Second Film", format: "MOVIE", year: 2020 }),
+        makeAnime({ name: "First Film", format: "MOVIE", year: 2018 }),
+        makeAnime({ name: "Unknown", format: null, year: 2019 }),
+      ])
+    ).toBe("First Film");
+  });
+
+  it("prefers the shorter name within a year, and a known year over none", () => {
+    expect(
+      nameOfLead([
+        makeAnime({ name: "Show", format: "TV", year: null }),
+        makeAnime({ name: "Show Part 2", format: "TV", year: 2025 }),
+        makeAnime({ name: "The Show", format: "TV", year: 2025 }),
+      ])
+    ).toBe("The Show");
+  });
+
+  it("prefers the TV season to a same-year promo short", () => {
+    // The Apothecary Diaries: its ONA short has the shorter name.
+    expect(
+      nameOfLead([
+        makeAnime({ name: "Short", format: "ONA", year: 2023 }),
+        makeAnime({ name: "The Actual Show", format: "TV", year: 2023 }),
+      ])
+    ).toBe("The Actual Show");
+  });
+
+  it("leaves the caller's array in its own order", () => {
+    const members = [
+      makeAnime({ name: "B", format: "MOVIE" }),
+      makeAnime({ name: "A", format: "TV" }),
+    ];
+    franchiseLeadMember(members);
+    expect(members.map((member) => member.name)).toEqual(["B", "A"]);
   });
 
   it("returns undefined for an empty member list", () => {
-    expect(franchiseRootMember([], 100)).toBeUndefined();
+    expect(franchiseLeadMember([])).toBeUndefined();
+  });
+});
+
+describe("franchiseHero", () => {
+  const lead = { name: "Season 1", format: "TV", year: 2013 };
+  const film = {
+    name: "Prequel",
+    format: "MOVIE",
+    year: 2010,
+    description: "The film.",
+    banner_image_url: "film-banner.jpg",
+    cover_image_url: "film-cover.jpg",
+  };
+  const sequel = {
+    name: "Season 2",
+    format: "TV",
+    year: 2016,
+    description: "Season two.",
+    banner_image_url: "s2-banner.jpg",
+  };
+
+  it("describes and depicts the series by its lead season", () => {
+    expect(
+      franchiseHero([
+        makeAnime(film),
+        makeAnime({
+          ...lead,
+          description: "Season one.",
+          banner_image_url: "s1-banner.jpg",
+        }),
+      ])
+    ).toMatchObject({ description: "Season one.", bannerUrl: "s1-banner.jpg" });
+  });
+
+  it("fills each gap from the next main season before any film", () => {
+    // Season two has no cover either, so only that comes from the film.
+    expect(
+      franchiseHero([makeAnime(film), makeAnime(sequel), makeAnime(lead)])
+    ).toEqual({
+      description: "Season two.",
+      bannerUrl: "s2-banner.jpg",
+      coverUrl: "film-cover.jpg",
+    });
+  });
+
+  it("uses the lead's cover when no member has a banner", () => {
+    expect(
+      franchiseHero([
+        makeAnime({ ...film, banner_image_url: null }),
+        makeAnime({ ...lead, cover_image_url: "s1-cover.jpg" }),
+      ]).bannerUrl
+    ).toBe("s1-cover.jpg");
+  });
+
+  it("has nothing to say about an empty series", () => {
+    expect(franchiseHero([])).toEqual({
+      description: null,
+      coverUrl: null,
+      bannerUrl: null,
+    });
   });
 });
 
@@ -181,7 +322,7 @@ describe("groupAnimeByFranchise", () => {
 });
 
 describe("groupUserEntriesByFranchise", () => {
-  it("groups a user's seasons and titles the group by its earliest TV member", () => {
+  it("groups a user's seasons and titles the group by its earliest main season", () => {
     const groups = groupUserEntriesByFranchise([
       makeAnimeListEntry({
         anime: makeAnime({

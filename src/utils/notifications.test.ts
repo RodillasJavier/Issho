@@ -54,6 +54,24 @@ describe("notificationMessage", () => {
     expect(notificationMessage(notification).subject).toBe("Attack on Titan");
   });
 
+  it("prefers the series' display title to the stored root title", () => {
+    const notification = makeNotification({
+      entry: {
+        id: "entry-1",
+        entry_type: "review",
+        franchise_key: 167404,
+        anime: {
+          id: "anime-1",
+          name: "MONSTERS",
+          franchise_title: "MONSTERS",
+        },
+        franchise: { display_title: "ONE PIECE" },
+      },
+    });
+
+    expect(notificationMessage(notification).subject).toBe("ONE PIECE");
+  });
+
   it("names the entry a reply happened on", () => {
     expect(
       notificationMessage(makeNotification({ type: "comment_reply" }))

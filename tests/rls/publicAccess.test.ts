@@ -331,13 +331,59 @@ describe("franchises view", () => {
     ).toHaveLength(1);
   });
 
-  it("headlines the earliest TV member, not the chain root", async () => {
+  it("headlines the earliest main season, not the chain root", async () => {
     const [row] = await db.as<{ title: string; display_title: string }>(
       "anon",
       `select title, display_title from franchises`
     );
     expect(row.title).toBe("Root Title");
     expect(row.display_title).toBe("Season One");
+  });
+
+  it.each(["ONA", "TV_SHORT"])(
+    "counts a %s first season as a main season, for title and art alike",
+    async (format) => {
+      // Rolled back, so the row counts asserted above stay true.
+      await db.asService("begin");
+      try {
+        await db.asService(
+          `insert into anime (name, description, cover_image_url, banner_image_url, anilist_id, franchise_key, format, year)
+           values ('Show Season 2', 'desc', 's2.jpg', 's2-banner.jpg', 11, 10, 'TV', 2027),
+                  ('Show Part 2', 'desc', 'p2.jpg', 'p2-banner.jpg', 12, 10, $1, 2025),
+                  ('Show', 'desc', 's1.jpg', 's1-banner.jpg', 10, 10, $1, 2025),
+                  ('Show: Pilot', 'desc', 'ova.jpg', 'ova-banner.jpg', 13, 10, 'OVA', 2024)`,
+          [format]
+        );
+        const [row] = await db.asService(
+          `select display_title, cover_image_url, banner_image_url
+           from franchises where anilist_root_id = 10`
+        );
+        expect(row).toEqual({
+          display_title: "Show",
+          cover_image_url: "s1.jpg",
+          banner_image_url: "s1-banner.jpg",
+        });
+      } finally {
+        await db.asService("rollback");
+      }
+    }
+  );
+
+  it("prefers a TV season to a same-year ONA short", async () => {
+    await db.asService("begin");
+    try {
+      await db.asService(
+        `insert into anime (name, description, cover_image_url, anilist_id, franchise_key, format, year)
+         values ('Short', 'desc', 'short.jpg', 21, 20, 'ONA', 2023),
+                ('The Actual Show', 'desc', 'show.jpg', 20, 20, 'TV', 2023)`
+      );
+      const [row] = await db.asService(
+        `select display_title from franchises where anilist_root_id = 20`
+      );
+      expect(row).toEqual({ display_title: "The Actual Show" });
+    } finally {
+      await db.asService("rollback");
+    }
   });
 
   it("grants only SELECT, to both roles", async () => {

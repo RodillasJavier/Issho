@@ -128,8 +128,7 @@ export const UserProfilePage = () => {
     listEntries,
     listLoading,
     listError,
-    orphanFranchiseKeys,
-    orphanFranchises,
+    franchisesSettled,
     seriesCards,
   } = useProfileListCards(profile?.id, mode);
 
@@ -183,11 +182,11 @@ export const UserProfilePage = () => {
   } = useUrlPage(
     visibleCards,
     ITEMS_PER_PAGE,
-    // Not complete until the orphan-series cards are in too: rewriting the
-    // URL against the shorter list would wipe a valid `?page=` from a Back
-    // nav. The season cards still render meanwhile.
-    !!listEntries &&
-      (orphanFranchiseKeys.length === 0 || orphanFranchises !== undefined)
+    // Not complete until the series metadata is in too: a search can match
+    // fewer cards before their titles settle, and rewriting the URL against
+    // the shorter list would wipe a valid `?page=` from a Back nav. The cards
+    // still render meanwhile.
+    !!listEntries && franchisesSettled
   );
 
   const { data: friends } = useQuery({

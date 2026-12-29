@@ -5,16 +5,15 @@
  * episodes, in the viewer's own timezone. The selected day lives in `?day=`
  * and the week is whichever one contains it.
  */
-import { Fragment, useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { Fragment } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useAiringWeek } from "../../hooks/useAiringWeek";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { useNow } from "../../hooks/useNow";
 import { useCalendarMatches } from "../../hooks/useCalendarMatches";
 import { useOpenAniListTitle } from "../../hooks/useOpenAniListTitle";
 import { usePatchSearchParams } from "../../hooks/usePatchSearchParams";
 import { useUrlParam } from "../../hooks/useUrlParam";
-import { airingWeekQueryOptions } from "../../api/calendar";
 import {
   SHOW_FILTERS,
   STEP_SETTLE_MS,
@@ -24,11 +23,9 @@ import {
   addDays,
   clockTime,
   episodeCount,
-  groupByDay,
   parseDayKey,
   timeZoneLabel,
   toDayKey,
-  toReleases,
   weekOf,
 } from "../../utils/calendar";
 import { TabList } from "../TabList";
@@ -88,14 +85,7 @@ export const WeekSchedule = () => {
   // A week already in the cache still shows straight away.
   const weekKey = toDayKey(days[0]);
   const settled = useDebouncedValue(weekKey, STEP_SETTLE_MS) === weekKey;
-  const schedule = useQuery({
-    ...airingWeekQueryOptions(days[0], addDays(days[0], 7)),
-    enabled: settled,
-  });
-  const allByDay = useMemo(
-    () => schedule.data && groupByDay(toReleases(schedule.data)),
-    [schedule.data]
-  );
+  const { schedule, byDay: allByDay } = useAiringWeek(days, settled);
 
   const mineOnly = show === "mine";
   // My shows can't be told apart until the list is in.

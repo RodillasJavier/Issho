@@ -2,13 +2,13 @@
  * src/components/EntryList.tsx
  *
  * Component that fetches and displays a list of recent entries with their
- * associated anime data: a featured entry + following panel + create-entry
- * CTA on the first page, the page's entries as poster cards or rows (the
- * `?view=` toggle in the header, via useFeedView), and pagination. The
- * All/Friends/You filter is owned by Home (rendered in the page
- * header) and passed in as a prop. Every entry is fetched once and
- * filter/pagination are applied client-side, so switching tabs, pages or
- * layouts never re-hits the network.
+ * associated anime data: a featured entry beside a column of cards (following,
+ * the airing calendar on the anime site, create entry) on the first page, the
+ * page's entries as poster cards or rows (the `?view=` toggle in the header,
+ * via useFeedView), and pagination. The All/Friends/You filter is owned by
+ * Home (rendered in the page header) and passed in as a prop. Every entry is
+ * fetched once and filter/pagination are applied client-side, so switching
+ * tabs, pages or layouts never re-hits the network.
  *
  * Signed-in only. What the fetch returns is already limited by RLS to the
  * viewer's own entries plus their friends'; the client-side filtering below
@@ -22,12 +22,14 @@ import { EntryCollection, FeedSectionHeader } from "./EntryCollection";
 import { FeaturedEntry } from "./FeaturedEntry";
 import { FollowingPanel } from "./FollowingPanel";
 import { CreateEntryCta } from "./CreateEntryCta";
+import { AiringCalendarCard } from "./calendar/AiringCalendarCard";
 import { FeedSkeleton } from "./FeedSkeleton";
 import { Pagination } from "./ui/Pagination";
 import {
   ACTIVITY_FILTERS,
   type ActivityFilter,
 } from "../constants/activityFilters";
+import { hasAiringCalendar } from "../constants/mediaMode";
 import { useAuth } from "../hooks/useAuth";
 import { useUrlPage } from "../hooks/useUrlPage";
 import { useFeedView } from "../hooks/useFeedView";
@@ -84,6 +86,7 @@ export const EntryList = ({ filter }: EntryListProps) => {
   const { user } = useAuth();
   const [view, setView] = useFeedView();
   const { mode } = useMediaMode();
+  const hasCalendar = hasAiringCalendar(mode);
 
   const { data: profile } = useQuery({
     queryKey: profileQueryKey(user?.id),
@@ -195,7 +198,7 @@ export const EntryList = ({ filter }: EntryListProps) => {
   };
 
   if (isLoading) {
-    return <FeedSkeleton withSidebar view={view} />;
+    return <FeedSkeleton sideCards={hasCalendar ? 3 : 2} view={view} />;
   }
 
   if (error) {
@@ -221,13 +224,13 @@ export const EntryList = ({ filter }: EntryListProps) => {
               <div className="grid gap-4 lg:grid-cols-[minmax(0,1.65fr)_minmax(290px,0.85fr)]">
                 <FeaturedEntry key={featuredKey} entries={featuredEntries} />
 
-                <div className="grid gap-4 lg:grid-rows-[minmax(0,1fr)_auto]">
+                <div className="grid auto-rows-fr gap-4">
                   <FollowingPanel
                     userId={user.id}
                     username={profile.username}
                     recentActivityCount={recentActivityCount}
                   />
-
+                  {hasCalendar && <AiringCalendarCard />}
                   <CreateEntryCta />
                 </div>
               </div>

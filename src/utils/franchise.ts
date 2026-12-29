@@ -41,43 +41,84 @@ const animeGroupKey = (anime: Anime): string =>
       : anime.id;
 
 /**
- * Compares two anime entries by their release year and name.
+ * Formats a show's main seasons come in: broadcast, short-episode, and
+ * streaming-first. Keep in step with the `franchises` view, which picks its
+ * title and art by the same rule in SQL.
+ */
+const MAIN_SEASON_FORMATS = new Set(["TV", "TV_SHORT", "ONA"]);
+
+const isMainSeason = (anime: Anime): boolean =>
+  anime.format != null && MAIN_SEASON_FORMATS.has(anime.format);
+
+/**
+ * Release order. Within a year, main seasons come before their specials and
+ * films, and TV before the rest, since a same-year ONA is usually a promo
+ * short. Then shorter names first, so a base season precedes its "Part 2".
  *
  * @param a - The first anime entry to compare.
  * @param b - The second anime entry to compare.
  * @returns The comparison result.
  */
-const byYear = (a: Anime, b: Anime): number =>
+export const byYear = (a: Anime, b: Anime): number =>
   (a.year ?? 9999) - (b.year ?? 9999) ||
+  Number(isMainSeason(b)) - Number(isMainSeason(a)) ||
+  Number(b.format === "TV") - Number(a.format === "TV") ||
   a.name.length - b.name.length ||
   a.name.localeCompare(b.name);
 
-/**
- * Preferred display title for a franchise: the earliest TV member's name.
- * The stored franchise_title is the chain root's title, which can be an OVA
- * or special ("Attack on Titan: No Regrets") — a stable key, but a poor
- * headline. Display-only; never persisted. Expects members already sorted
- * by release order (callers group-sort with `byYear` beforehand).
- */
-export const franchiseDisplayTitle = (
-  members: (Anime | undefined)[]
-): string | null => {
-  const present = members.filter((anime): anime is Anime => anime != null);
-  if (present.length === 0) return null;
-  const tv = present.find((anime) => anime.format === "TV");
-  return (tv ?? present[0]).name;
-};
+/** Members in order of how well they represent the series, best first. */
+const byLead = (members: (Anime | undefined)[]): Anime[] =>
+  members
+    .filter((anime): anime is Anime => anime != null)
+    .sort(
+      (a, b) =>
+        Number(isMainSeason(b)) - Number(isMainSeason(a)) || byYear(a, b)
+    );
 
 /**
- * The franchise's chain-root member — franchise_key is the AniList id of
- * that root, so it's whichever member matches, falling back to the first
- * member when none does (e.g. the root itself isn't in the local table yet).
+ * The member that stands for the whole series wherever it is named or
+ * pictured: its earliest main season, or its earliest member of any format
+ * when it has none. Deliberately not the chain root that `franchise_key`
+ * points at — that is a stable key, but often a prequel OVA or film
+ * ("Attack on Titan: No Regrets").
+ *
+ * @param members the franchise's members, in any order
  */
-export const franchiseRootMember = (
-  members: Anime[],
-  franchiseKey: number | null
-): Anime | undefined =>
-  members.find((member) => member.anilist_id === franchiseKey) ?? members[0];
+export const franchiseLeadMember = (
+  members: (Anime | undefined)[]
+): Anime | undefined => byLead(members)[0];
+
+/** A series' headline: its lead member's name. Display-only, never stored. */
+export const franchiseDisplayTitle = (
+  members: (Anime | undefined)[]
+): string | null => franchiseLeadMember(members)?.name ?? null;
+
+/**
+ * The series-level description, poster and wide art. Each comes from the lead
+ * member, or from the next best member that has one, as in the `franchises`
+ * view; a series with no banner at all falls back to its poster.
+ *
+ * @param members the franchise's members, in any order
+ */
+export const franchiseHero = (
+  members: Anime[]
+): {
+  description: string | null;
+  coverUrl: string | null;
+  bannerUrl: string | null;
+} => {
+  const ranked = byLead(members);
+  const best = (
+    field: "description" | "cover_image_url" | "banner_image_url"
+  ) => ranked.find((anime) => anime[field])?.[field] ?? null;
+
+  const coverUrl = best("cover_image_url");
+  return {
+    description: best("description"),
+    coverUrl,
+    bannerUrl: best("banner_image_url") ?? coverUrl,
+  };
+};
 
 /**
  * Where a franchise group opens: multi-member series their series page,

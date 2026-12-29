@@ -44,7 +44,8 @@ Issho is a community-driven platform for anime watchers to track, rate, and disc
   - **Channels** - each friend's most recent activity, grouped and sorted by recency
   - **Directory** - a compact alphabetical list
 - **Activity feed filters** - switch between All activity, Friends, and You without ever re-fetching
-- **Following panel** - see your circle's avatars and how much they've posted this week at a glance, with a shortcut into your friends workspace
+- **Following card** - see your circle's avatars and how much they've posted this week at a glance, with a shortcut to your friends page
+- **Airing calendar card** - a chart of the week's episodes of the shows you're watching, leading to the full calendar
 
 ### Anime Database & Franchises
 - Anime metadata sourced live from the [AniList](https://anilist.co/) GraphQL API — titles, synopses, episode counts, airing status, cover/banner art, and year of release
@@ -53,34 +54,50 @@ Issho is a community-driven platform for anime watchers to track, rate, and disc
 
 ## Installation
 
+Prerequisites: Node.js 24 and npm, a running [Docker](https://www.docker.com/get-started/) installation, and the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started).
+
 1. Clone the repository:
-```bash
-git clone https://github.com/javierrodillas/issho.git
-cd issho
-```
+
+   ```bash
+   git clone https://github.com/RodillasJavier/Issho.git
+   cd Issho
+   ```
 
 2. Install dependencies:
-```bash
-npm install
-```
 
-3. Set up environment variables:
-Create a `.env` file in the root directory with your Supabase anon key (the project URL is already configured in `src/supabase-client.ts`):
-```env
-VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
-```
+   ```bash
+   npm install
+   ```
 
-4. Start the development server:
-```bash
-npm run dev
-```
+3. Start Supabase from the repository root:
+
+   ```bash
+   supabase start
+   ```
+
+4. Copy `.env.example` to `.env` in the repository root. Set the local API URL and replace the placeholder with the local `ANON_KEY` from `supabase status -o env`:
+
+   ```env
+   VITE_SUPABASE_URL=http://127.0.0.1:54421
+   VITE_SUPABASE_ANON_KEY=your_local_supabase_anon_key
+   ```
+
+   If `VITE_SUPABASE_URL` is unset, the app targets the production Supabase project instead.
+
+5. Start the development server:
+
+   ```bash
+   npm run dev
+   ```
+
+Run `supabase stop` when you are done with the local stack.
 
 ## Usage
-1. **Sign Up/Sign In** - Create an account or log in to get started
+1. **Sign Up/Sign In** - Create an account or log in to get started. The local Supabase stack sends confirmation emails to [Mailpit](http://127.0.0.1:54424). The link confirms your account but then opens a page that doesn't load; return to the app and sign in.
 2. **Browse Anime** - Explore the anime database, sourced live from AniList and grouped into franchises
 3. **Create Entries** - Add reviews, ratings, or status updates for any anime
 4. **Engage** - Vote and comment on entries, right from the feed or the entry itself
-5. **Build Your Circle** - Send friend requests by username, then follow their activity from the Friends page or the homepage's following panel
+5. **Build Your Circle** - Send friend requests by username, then follow their activity from the Friends page or the homepage's Following card
 6. **Track Progress** - Manage your personal anime watchlist, per season or for a whole franchise at once
 
 ## Scripts
@@ -89,6 +106,13 @@ npm run dev
 - `npm run build` - Type-check, then build for production
 - `npm run lint` / `npm run lint:fix` - Lint the codebase (ESLint + Prettier)
 - `npm run preview` - Preview production build
+- `npm test` / `npm run test:watch` / `npm run test:coverage` - Run unit tests once, in watch mode, or with coverage; no database needed
+- `npm run test:rls` - Run row-level security tests against a separate Postgres container; start it with `npm run db:up` and remove it with `npm run db:down` when done
+- `npm run test:all` - Run unit and RLS tests; requires the same Postgres container as `test:rls`
+- `npm run test:e2e` / `npm run test:e2e:ui` - Run Playwright tests against the full local Supabase stack; run `supabase start` first and install Chromium with `npx playwright install chromium` if needed
+- `npm run db:reset` - Replay migrations and reseed the local Supabase database after changing a migration
+
+See [Testing](docs/TESTING.md) for test setup, fixtures, and coverage details.
 
 ## Database Schema
 

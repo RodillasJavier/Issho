@@ -34,16 +34,21 @@ import { listEntryCopy } from "../constants/listEntry";
 import { MEDIA_COPY } from "../constants/mediaCopy";
 import { useSyncMediaMode } from "../hooks/useMediaMode";
 import { animeDetailPath, titleMeta } from "../utils/anime";
-import { getEntryMediaType } from "../utils/entryDisplay";
+import {
+  getEntryAnimeTitle,
+  getEntryCoverUrl,
+  getEntryMediaType,
+} from "../utils/entryDisplay";
 import { WatchStatusBadge } from "./WatchStatusBadge";
 import { UserInfo } from "./UserInfo";
 import { EntryTypeIcon } from "./EntryTypeIcon";
+import { fetchFranchisesByKey } from "../services/supabase/franchises";
 import { countCompletedAnimeEntries } from "../services/supabase/userAnimeList";
 import { listTargetQueryOptions } from "../services/supabase/userLists";
 import { useFranchiseMembers } from "../hooks/useFranchiseMembers";
 import {
   franchiseDisplayTitle,
-  franchiseRootMember,
+  franchiseHero,
   yearRangeLabel,
 } from "../utils/franchise";
 import { formatRelativeTime } from "../utils/formatRelativeTime";
@@ -81,7 +86,11 @@ const fetchEntryById = async (id: string): Promise<Entry | null> => {
 
   if (error) throw new Error(error.message);
 
-  return (data as Entry) ?? null;
+  const entry = data as Entry | null;
+  if (entry?.franchise_key == null) return entry;
+
+  const franchises = await fetchFranchisesByKey([entry]);
+  return { ...entry, franchise: franchises.get(entry.franchise_key) };
 };
 
 const fullDateFormat = new Intl.DateTimeFormat(undefined, {
@@ -268,9 +277,17 @@ export const EntryDetail = ({ entryId }: EntryDetailProps) => {
   const media = getEntryMediaType(data);
   const profile = "profile" in data ? data.profile : null;
   const authorName = profile?.username ?? null;
-  const bannerUrl = anime?.banner_image_url ?? anime?.cover_image_url;
+  // A series entry is described by its members, and by what came with the entry
+  // itself until (or unless) they load.
+  const seriesHero = isSeriesEntry ? franchiseHero(members) : null;
+  const bannerUrl =
+    seriesHero?.bannerUrl ??
+    data.franchise?.banner_image_url ??
+    anime?.banner_image_url ??
+    anime?.cover_image_url;
+  const description = seriesHero?.description ?? anime?.description;
   const subjectTitle = isSeriesEntry
-    ? (seriesTitle ?? anime?.franchise_title ?? anime?.name)
+    ? (seriesTitle ?? getEntryAnimeTitle(data))
     : anime?.name;
   const subjectHref = isSeriesEntry
     ? `/series/${franchiseKey}`
@@ -335,10 +352,7 @@ export const EntryDetail = ({ entryId }: EntryDetailProps) => {
         members.length > 0 ? `${members.length} seasons` : null,
       ]
     : [anime ? titleMeta(anime) : null];
-  const showCover = isSeriesEntry
-    ? (franchiseRootMember(members, franchiseKey)?.cover_image_url ??
-      anime?.cover_image_url)
-    : anime?.cover_image_url;
+  const showCover = seriesHero?.coverUrl ?? getEntryCoverUrl(data);
 
   const createdAt = new Date(data.created_at);
 
@@ -443,11 +457,11 @@ export const EntryDetail = ({ entryId }: EntryDetailProps) => {
             ) : null}
 
             {/* A post with no text still gets something to read. */}
-            {anime?.description && (
+            {description && (
               <section className="mt-7 max-w-3xl">
                 <h2 className={text.label}>{MEDIA_COPY[media].aboutHeading}</h2>
                 <p className="mt-2.5 line-clamp-3 text-base leading-7 text-content-muted">
-                  {anime.description}
+                  {description}
                 </p>
                 <Link
                   to={subjectHref}

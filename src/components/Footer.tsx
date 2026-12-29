@@ -11,7 +11,7 @@ export const Footer = () => {
   return (
     <footer className="border-t border-line">
       <div className="container mx-auto flex flex-col items-center gap-4 px-4 py-8 sm:flex-row sm:justify-between">
-        <ul className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
+        <ul className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 sm:gap-x-6">
           {FOOTER_LINKS.map((link) => {
             const Icon = link.icon;
             return (

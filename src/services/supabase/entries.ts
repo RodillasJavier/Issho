@@ -16,7 +16,13 @@
  * path, which never receives author identity at all.
  */
 import supabase from "../../supabase-client";
-import type { Entry, MediaType, PublicEntry } from "../../types/database.types";
+import type {
+  Entry,
+  Franchise,
+  MediaType,
+  PublicEntry,
+} from "../../types/database.types";
+import { fetchFranchisesByKey } from "./franchises";
 import { applyVoteToCache } from "./voteToggle";
 
 // #region Types
@@ -78,17 +84,20 @@ const FEED_ANIME_COLUMNS =
 /**
  * Attach anime rows (public data) to a set of entries, joined in memory.
  * Feeds take the slim card columns; a single entry page asks for `*`, since
- * it shows the format, year, episodes and description too.
+ * it shows the format, year, episodes and description too. Series-level
+ * entries also get their franchise, which is what names and depicts them.
  */
-const attachAnime = async <T extends { anime_id: string }>(
+const attachAnime = async <
+  T extends { anime_id: string; franchise_key: number | null },
+>(
   entries: T[],
   columns: string = FEED_ANIME_COLUMNS
-): Promise<(T & { anime?: AnimeData })[]> => {
+): Promise<(T & { anime?: AnimeData; franchise?: Franchise })[]> => {
   const animeIds = [...new Set(entries.map((entry) => entry.anime_id))];
-  const { data } = await supabase
-    .from("anime")
-    .select(columns)
-    .in("id", animeIds);
+  const [{ data }, franchiseByKey] = await Promise.all([
+    supabase.from("anime").select(columns).in("id", animeIds),
+    fetchFranchisesByKey(entries),
+  ]);
   // A runtime column list defeats supabase-js's select-string typing; every
   // option includes AnimeData's columns.
   const animeData = data as unknown as AnimeData[] | null;
@@ -96,6 +105,10 @@ const attachAnime = async <T extends { anime_id: string }>(
   return entries.map((entry) => ({
     ...entry,
     anime: animeData?.find((a: AnimeData) => a.id === entry.anime_id),
+    franchise:
+      entry.franchise_key != null
+        ? franchiseByKey.get(entry.franchise_key)
+        : undefined,
   }));
 };
 

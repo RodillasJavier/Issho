@@ -8,6 +8,7 @@ import {
   hasAuthor,
   type Anime,
   type Entry,
+  type Franchise,
   type MediaType,
   type PublicEntry,
 } from "../types/database.types";
@@ -16,6 +17,7 @@ import {
  * these fields can be named, not just a full feed entry. */
 type TitledEntry = Pick<Entry, "franchise_key"> & {
   anime?: Pick<Anime, "name" | "franchise_title"> | null;
+  franchise?: Pick<Franchise, "display_title">;
 };
 
 /**
@@ -42,13 +44,22 @@ export const entriesForMedia = <T extends Entry | PublicEntry>(
 
 /**
  * The anime title an entry headlines with. A series-level entry is about the
- * whole franchise, so it shows the franchise title rather than its anchor
- * season's name.
+ * whole franchise, so it shows the series' display title rather than its
+ * anchor season's name. The stored franchise_title is only a fallback: it is
+ * the chain root's name, which can be a prequel special.
  */
 export const getEntryAnimeTitle = (entry: TitledEntry): string =>
   (entry.franchise_key
-    ? (entry.anime?.franchise_title ?? entry.anime?.name)
+    ? (entry.franchise?.display_title ??
+      entry.anime?.franchise_title ??
+      entry.anime?.name)
     : entry.anime?.name) ?? "Unknown Anime";
+
+/** The poster an entry is shown with, matching `getEntryAnimeTitle`. */
+export const getEntryCoverUrl = (entry: Entry | PublicEntry): string | null =>
+  (entry.franchise_key ? entry.franchise?.cover_image_url : null) ??
+  entry.anime?.cover_image_url ??
+  null;
 
 /** "Anonymous" on the public feed, "You" for the viewer, else the username. */
 export const getEntryAuthorLabel = (

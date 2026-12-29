@@ -45,8 +45,8 @@ test("adds a season to the list, and the profile shows the series", async ({
 
   // ...and the profile reflects it. Asserted on the stat rather than the card
   // title: a card's headline comes from `franchiseDisplayTitle`, which
-  // deliberately overrides the stored franchise_title with the earliest TV
-  // member's name, so the text there depends on grouping rules this test
+  // deliberately overrides the stored franchise_title with the lead
+  // season's name, so the text there depends on grouping rules this test
   // isn't about.
   // Case-insensitive: the stat labels are uppercased in CSS, so the DOM text
   // is "Watching" even though the page reads "WATCHING".

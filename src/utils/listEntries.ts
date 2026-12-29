@@ -9,7 +9,7 @@
  * entries alone would drop any series tracked at the series level only, which
  * is exactly what happens after "+ Track Whole Series".
  */
-import { groupUserEntriesByFranchise, franchiseRootMember } from "./franchise";
+import { franchiseHero, groupUserEntriesByFranchise } from "./franchise";
 import type { UserFranchiseGroup } from "./franchise";
 import type {
   ListEntry,
@@ -125,10 +125,16 @@ const latestTimestamp = (timestamps: (string | null | undefined)[]): string => {
   return present.length > 0 ? present.sort().at(-1)! : "";
 };
 
-/** Build a card from a group of the user's per-season entries. */
+/**
+ * Build a card from a group of the user's per-season entries. The series'
+ * title and cover come from `franchise` when it's known: the user's own
+ * seasons may not include the one that stands for the series, and a list with
+ * only season 3 in it shouldn't call the whole show "Season 3".
+ */
 const cardFromSeasonGroup = (
   group: UserFranchiseGroup,
-  franchiseEntry: FranchiseListEntry | null
+  franchiseEntry: FranchiseListEntry | null,
+  franchise?: Franchise
 ): ProfileListCardModel => {
   const lead = group.entries[0];
   const members = group.entries
@@ -147,13 +153,15 @@ const cardFromSeasonGroup = (
   return {
     groupKey: group.groupKey,
     franchiseKey: group.franchiseKey,
-    title: isFranchise ? group.title : (lead.anime?.name ?? group.title),
+    title: isFranchise
+      ? (franchise?.display_title ?? group.title)
+      : (lead.anime?.name ?? group.title),
     seasons: group.entries,
     franchiseEntry,
     isFranchise,
     coverUrl:
       (isFranchise
-        ? franchiseRootMember(members, group.franchiseKey)?.cover_image_url
+        ? (franchise?.cover_image_url ?? franchiseHero(members).coverUrl)
         : lead.anime?.cover_image_url) ?? null,
     years: members
       .map((anime) => anime.year)
@@ -211,8 +219,9 @@ const cardFromFranchiseEntry = (
  * Build the profile's series-level cards from a user's list.
  *
  * @param entries the user's entries at both levels
- * @param franchises metadata for franchises the user tracks at the series
- *   level only, from the `franchises` view (see `fetchFranchises`)
+ * @param franchises rows of the `franchises` view for the series in the list
+ *   (see `seriesFranchiseKeys`); a series without one falls back to what its
+ *   own seasons say
  * @returns one card per franchise or standalone show
  */
 export const buildProfileListCards = (
@@ -230,13 +239,20 @@ export const buildProfileListCards = (
     franchiseEntries.map((entry) => [entry.franchise_key, entry])
   );
 
+  const franchiseByKey = new Map(
+    franchises.map((franchise) => [franchise.anilist_root_id, franchise])
+  );
+
   const groups = groupUserEntriesByFranchise(seasonEntries);
   const cards = groups.map((group) =>
     cardFromSeasonGroup(
       group,
       group.franchiseKey != null
         ? (franchiseEntryByKey.get(group.franchiseKey) ?? null)
-        : null
+        : null,
+      group.franchiseKey != null
+        ? franchiseByKey.get(group.franchiseKey)
+        : undefined
     )
   );
 
@@ -246,9 +262,6 @@ export const buildProfileListCards = (
     groups
       .map((group) => group.franchiseKey)
       .filter((key): key is number => key != null)
-  );
-  const franchiseByKey = new Map(
-    franchises.map((franchise) => [franchise.anilist_root_id, franchise])
   );
 
   for (const entry of franchiseEntries) {
@@ -345,24 +358,15 @@ export const cardMatchesSearch = (
 };
 
 /**
- * Franchise keys whose member anime the profile has to fetch separately:
- * those the user tracks at the series level with no seasons in their list.
+ * Franchise keys of the cards a list shows as a series, for looking up what
+ * each is called. Standalone shows are left out: they need no lookup, and
+ * hundreds of keys would overrun the request URL. In numeric order, so an edit
+ * that reorders the list (it is sorted by last update) isn't a different set.
  *
  * @param entries the user's entries at both levels
- * @returns franchise keys needing a metadata fetch
  */
-export const franchiseKeysNeedingMembers = (entries: ListEntry[]): number[] => {
-  const covered = new Set<number>();
-  const tracked = new Set<number>();
-
-  for (const entry of entries) {
-    if (entry.kind === "anime") {
-      const key = entry.anime?.franchise_key;
-      if (key != null) covered.add(key);
-    } else {
-      tracked.add(entry.franchise_key);
-    }
-  }
-
-  return [...tracked].filter((key) => !covered.has(key));
-};
+export const seriesFranchiseKeys = (entries: ListEntry[]): number[] =>
+  buildProfileListCards(entries)
+    .filter((card) => card.isFranchise)
+    .flatMap((card) => card.franchiseKey ?? [])
+    .sort((a, b) => a - b);

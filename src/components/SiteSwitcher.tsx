@@ -60,7 +60,7 @@ export const SiteSwitcher = () => {
         <span className="truncate">
           Issho<span className="text-accent-line">.{mode}</span>
         </span>
-        {/* The md bar is the tightest (five destinations and an open search
+        {/* The md bar is the tightest (four destinations and an open search
             box), so the chevron is what gives way there, not the site name. */}
         <ChevronDownIcon
           aria-hidden

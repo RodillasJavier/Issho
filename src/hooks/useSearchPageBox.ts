@@ -34,7 +34,5 @@ export function useSearchPageBox() {
     /** What AniList is (or will be) searched for: the box once it's still. */
     settledQuery,
     handleKeyDown,
-    /** Browse is "where you are" until something is typed. */
-    browseActive: query.trim() === "",
   };
 }

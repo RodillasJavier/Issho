@@ -10,23 +10,21 @@ import { FEED_VIEW_LAYOUT, type FeedView } from "../constants/feedView";
 import { Skeleton } from "./ui/Skeleton";
 
 interface FeedSkeletonProps {
-  /** EntryList's signed-in layout has a second column (FollowingPanel +
-   * CreateEntryCta) beside the spotlight; PublicFeed has none. */
-  withSidebar?: boolean;
+  /** How many FeedSideCards EntryList's signed-in layout has beside the
+   * spotlight; PublicFeed has none. */
+  sideCards?: number;
   view: FeedView;
 }
 
-export const FeedSkeleton = ({
-  withSidebar = false,
-  view,
-}: FeedSkeletonProps) => (
+export const FeedSkeleton = ({ sideCards = 0, view }: FeedSkeletonProps) => (
   <div className="flex flex-col gap-6">
-    {withSidebar ? (
+    {sideCards > 0 ? (
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.65fr)_minmax(290px,0.85fr)]">
         <Skeleton className="h-68 w-full" />
-        <div className="grid gap-4 lg:grid-rows-[minmax(0,1fr)_auto]">
-          <Skeleton className="h-full min-h-32 w-full" />
-          <Skeleton className="h-14 w-full" />
+        <div className="grid auto-rows-fr gap-4">
+          {Array.from({ length: sideCards }).map((_, index) => (
+            <Skeleton key={index} className="h-full min-h-20 w-full" />
+          ))}
         </div>
       </div>
     ) : (

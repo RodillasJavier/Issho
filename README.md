@@ -44,7 +44,8 @@ Issho is a community-driven platform for anime watchers to track, rate, and disc
   - **Channels** - each friend's most recent activity, grouped and sorted by recency
   - **Directory** - a compact alphabetical list
 - **Activity feed filters** - switch between All activity, Friends, and You without ever re-fetching
-- **Following panel** - see your circle's avatars and how much they've posted this week at a glance, with a shortcut into your friends workspace
+- **Following card** - see your circle's avatars and how much they've posted this week at a glance, with a shortcut to your friends page
+- **Airing calendar card** - a chart of the week's episodes of the shows you're watching, leading to the full calendar
 
 ### Anime Database & Franchises
 - Anime metadata sourced live from the [AniList](https://anilist.co/) GraphQL API — titles, synopses, episode counts, airing status, cover/banner art, and year of release
@@ -80,7 +81,7 @@ npm run dev
 2. **Browse Anime** - Explore the anime database, sourced live from AniList and grouped into franchises
 3. **Create Entries** - Add reviews, ratings, or status updates for any anime
 4. **Engage** - Vote and comment on entries, right from the feed or the entry itself
-5. **Build Your Circle** - Send friend requests by username, then follow their activity from the Friends page or the homepage's following panel
+5. **Build Your Circle** - Send friend requests by username, then follow their activity from the Friends page or the homepage's Following card
 6. **Track Progress** - Manage your personal anime watchlist, per season or for a whole franchise at once
 
 ## Scripts

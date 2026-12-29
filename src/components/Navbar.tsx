@@ -4,7 +4,7 @@
  * Floating pill navigation. The centre cluster keeps its items icon-only until
  * one is active or the navbar as a whole is hovered (the wider hover region
  * avoids flicker when the cursor overshoots a button), which is what lets
- * five destinations and the search box sit in a bar this narrow. While the
+ * four destinations and the search box sit in a bar this narrow. While the
  * search is in use every label folds back to its icon to make room for it.
  * The account menu on the right owns profile, settings, and sign out; the
  * notification bell sits beside it for signed-in visitors. The wordmark on
@@ -13,19 +13,18 @@
  * Search is reachable from every page: ⌘K / Ctrl K, or "/" when not typing,
  * focuses the navbar box (or opens the full-screen sheet on phones).
  */
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   BookmarkIcon,
-  CalendarDaysIcon,
+  LayoutGridIcon,
   LogOutIcon,
   MenuIcon,
   PenLineIcon,
   RssIcon,
   SearchIcon,
-  UsersIcon,
   XIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -57,6 +56,9 @@ interface NavItem {
   icon: LucideIcon;
   /** Exact-match only, so a sub-route doesn't light the parent up too. */
   end?: boolean;
+  /** Keeps the item unlit although its path matches: Browse, on /search with
+   * something typed, where the search box is what's lit instead. */
+  unlit?: boolean;
   state: NavItemState;
 }
 
@@ -69,8 +71,8 @@ const navItemResting =
  * the group, or stays unfurled while `active`. While focus is in the search
  * (the `data-nav-search` slot) every label, even the active one, folds back
  * to its icon to make room — `!` so it beats the hover/active states. Hover
- * leaves them folded below `lg`, and below `xl` on /search, where the search
- * box stays open: there isn't room for five labels (each has a tooltip). */
+ * leaves them folded below `lg`, and below `xl` on search results, where the
+ * box stays open: there isn't room for four labels (each has a tooltip). */
 const DesktopNavLabel = ({
   icon: Icon,
   label,
@@ -89,13 +91,25 @@ const DesktopNavLabel = ({
           ? "ml-1.5 max-w-22.5 opacity-100"
           : "max-w-0 opacity-0 lg:group-hover/nav:ml-1.5 lg:group-hover/nav:max-w-22.5 lg:group-hover/nav:opacity-100 group-focus-within/navitem:ml-1.5 group-focus-within/navitem:max-w-22.5 group-focus-within/navitem:opacity-100",
         "group-has-[[data-nav-search]:focus-within]/nav:ml-0! group-has-[[data-nav-search]:focus-within]/nav:max-w-0! group-has-[[data-nav-search]:focus-within]/nav:opacity-0!",
-        "max-xl:group-has-[[data-nav-search=page]]/nav:ml-0! max-xl:group-has-[[data-nav-search=page]]/nav:max-w-0! max-xl:group-has-[[data-nav-search=page]]/nav:opacity-0!"
+        "max-xl:group-has-[[data-nav-search=results]]/nav:ml-0! max-xl:group-has-[[data-nav-search=results]]/nav:max-w-0! max-xl:group-has-[[data-nav-search=results]]/nav:opacity-0!"
       )}
     >
       {label}
     </span>
   </>
 );
+
+/** Pressing an item would take focus out of the search box, which shrinks and
+ * slides the item out from under the pointer before the click lands. So the
+ * press leaves focus alone, and the click is what closes the search. */
+const desktopItemProps = {
+  className: "group/navitem",
+  onMouseDown: (event: MouseEvent) => event.preventDefault(),
+  onClick: () => {
+    const focused = document.activeElement;
+    if (focused instanceof HTMLInputElement) focused.blur();
+  },
+};
 
 /** Renders a `signedOut` or `pending` item: a sign-in prompt for the former,
  * an inert placeholder for the latter — see NavItemState's doc comment.
@@ -144,7 +158,7 @@ const InertNavItem = ({
 
   if (kind === "pending") {
     return (
-      <li className={variant === "desktop" ? "group/navitem" : undefined}>
+      <li {...(variant === "desktop" && desktopItemProps)}>
         <span aria-disabled="true" title={item.label} className={className}>
           {content}
         </span>
@@ -153,7 +167,7 @@ const InertNavItem = ({
   }
 
   return (
-    <li className={variant === "desktop" ? "group/navitem" : undefined}>
+    <li {...(variant === "desktop" && desktopItemProps)}>
       <Link
         to="/signin"
         title={item.label}
@@ -191,6 +205,9 @@ const NavItemLink = ({
 
   const Icon = item.icon;
   const to = item.state.to;
+  const isLit = (isActive: boolean) => isActive && !item.unlit;
+  // NavLink's own "page" when undefined.
+  const ariaCurrent = item.unlit ? false : undefined;
 
   if (variant === "mobile") {
     const restingClassName = cn(
@@ -205,11 +222,12 @@ const NavItemLink = ({
           to={to}
           end={item.end}
           onClick={onNavigate}
+          aria-current={ariaCurrent}
           className={({ isActive }) =>
             cn(
               "flex items-center gap-2.5 rounded-2xl border px-4 py-2.5 transition-colors",
               focusRing,
-              isActive ? navItemActive : restingClassName
+              isLit(isActive) ? navItemActive : restingClassName
             )
           }
         >
@@ -221,23 +239,28 @@ const NavItemLink = ({
   }
 
   return (
-    <li className="group/navitem">
+    <li {...desktopItemProps}>
       <NavLink
         to={to}
         end={item.end}
         title={item.label}
+        aria-current={ariaCurrent}
         className={({ isActive }) =>
           cn(
             "flex h-10 items-center overflow-hidden px-3.5",
             "font-medium text-sm transition-all duration-200",
             radius.pill,
             focusRing,
-            isActive ? navItemActive : navItemResting
+            isLit(isActive) ? navItemActive : navItemResting
           )
         }
       >
         {({ isActive }) => (
-          <DesktopNavLabel icon={Icon} label={item.label} active={isActive} />
+          <DesktopNavLabel
+            icon={Icon}
+            label={item.label}
+            active={isLit(isActive)}
+          />
         )}
       </NavLink>
     </li>
@@ -259,7 +282,10 @@ export const Navbar = ({ authPage = false }: NavbarProps = {}) => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const desktopSearchRef = useRef<HTMLInputElement>(null);
-  const onSearchPage = useLocation().pathname === "/search";
+  const { pathname, search } = useLocation();
+  const onSearchPage = pathname === "/search";
+  const showsResults =
+    onSearchPage && !!new URLSearchParams(search).get("q")?.trim();
   const { mode } = useMediaMode();
   const { noun } = MEDIA_COPY[mode];
 
@@ -285,12 +311,12 @@ export const Navbar = ({ authPage = false }: NavbarProps = {}) => {
     enabled: !!user?.id,
   });
 
-  // Friends and My List need a username to link to their real destination.
-  const friendsAndListState = (suffix: "" | "/friends"): NavItemState => {
+  // My List needs a username to link to its real destination.
+  const myListState = (): NavItemState => {
     if (authPending) return { kind: "pending" };
     if (!user) return { kind: "signedOut" };
     if (!profile) return { kind: "pending" };
-    return { kind: "ready", to: `/profile/${profile.username}${suffix}` };
+    return { kind: "ready", to: `/profile/${profile.username}` };
   };
 
   const navItems: NavItem[] = [
@@ -305,24 +331,15 @@ export const Navbar = ({ authPage = false }: NavbarProps = {}) => {
       state: { kind: "ready", to: "/entry/create" },
       icon: PenLineIcon,
     },
-    // Only anime airs on a schedule, so the manga site has no calendar.
-    ...(mode === "anime"
-      ? [
-          {
-            label: "Calendar",
-            state: { kind: "ready", to: "/calendar" },
-            icon: CalendarDaysIcon,
-          } satisfies NavItem,
-        ]
-      : []),
     {
-      label: "Friends",
-      state: friendsAndListState("/friends"),
-      icon: UsersIcon,
+      label: "Browse",
+      state: { kind: "ready", to: "/search" },
+      icon: LayoutGridIcon,
+      unlit: showsResults,
     },
     {
       label: "My List",
-      state: friendsAndListState(""),
+      state: myListState(),
       icon: BookmarkIcon,
       end: true,
     },
@@ -392,17 +409,12 @@ export const Navbar = ({ authPage = false }: NavbarProps = {}) => {
               "hidden h-12 items-center gap-1 justify-self-center p-1.5 md:flex"
             )}
           >
-            {navItems.map((item, index) => (
-              <Fragment key={item.label}>
-                {/* Search takes the middle slot, where "Anime" used to be. */}
-                {index === SEARCH_SLOT && (
-                  <li data-nav-search={onSearchPage ? "page" : ""}>
-                    <NavSearch inputRef={desktopSearchRef} />
-                  </li>
-                )}
-                <NavItemLink item={item} variant="desktop" />
-              </Fragment>
+            {navItems.map((item) => (
+              <NavItemLink key={item.label} item={item} variant="desktop" />
             ))}
+            <li>
+              <NavSearch inputRef={desktopSearchRef} />
+            </li>
           </ul>
 
           {/* Right side of the navbar */}
@@ -550,10 +562,6 @@ export const Navbar = ({ authPage = false }: NavbarProps = {}) => {
     </div>
   );
 };
-
-/** The search sits just before the third item (Calendar, or Friends on the
- * manga site) in the desktop pill. */
-const SEARCH_SLOT = 2;
 
 const isTypingTarget = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&

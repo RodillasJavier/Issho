@@ -2,7 +2,7 @@
  * src/components/FeaturedEntry.tsx
  *
  * Oversized hero carousel for the most recent activity-feed entries, shown
- * alongside FollowingPanel at the top of EntryList. Unlike the feed's
+ * beside the FeedSideCard column at the top of EntryList. Unlike the feed's
  * EntryPosterCard grid, this is a one-off signature element — it doesn't need to match
  * a fixed size against anything else on the page. Auto-rotates through the
  * given entries (most recent first), pausing on hover; dots allow jumping

@@ -61,7 +61,19 @@ export function useListStatusLookup(enabled = true) {
         ? statusOfAnime(group.members[0].id)
         : statusOfSeries(group);
 
-    return { entryOfAnime, statusOfAnime, statusOfGroup, statusOfSeries };
+    // Whether any airing show could be one of theirs: a finished season counts,
+    // since its series may get another (`deriveSeriesStatus`).
+    const followsAny = (data ?? []).some(
+      ({ status }) => status === "watching" || status === "completed"
+    );
+
+    return {
+      entryOfAnime,
+      statusOfAnime,
+      statusOfGroup,
+      statusOfSeries,
+      followsAny,
+    };
   }, [data]);
 
   return { ...lookup, isLoaded: data !== undefined, isLoadingError, refetch };

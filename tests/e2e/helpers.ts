@@ -44,8 +44,18 @@ export const switchSite = async (page: Page, site: "anime" | "manga") => {
   ).toBeVisible();
 };
 
-/** Sign in through the real form, and wait until the app agrees. */
+/**
+ * Sign in through the real form, and wait until the app agrees.
+ *
+ * The signed-in feed it lands on asks AniList for the week's schedule, so
+ * AniList is blocked for the whole context: its rate limit is shared by
+ * everyone on the network. A spec that needs answers mocks them with
+ * `page.route`, which takes precedence over this.
+ */
 export const signIn = async (page: Page, user: keyof typeof USERS) => {
+  await page
+    .context()
+    .route("https://graphql.anilist.co/**", (route) => route.abort());
   await page.goto("/signin");
   await page.getByLabel("Email address").fill(USERS[user].email);
   // Exact: the reveal button's "Show password" aria-label matches otherwise.

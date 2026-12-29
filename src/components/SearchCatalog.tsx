@@ -15,10 +15,11 @@
  */
 import { useDeferredValue, useMemo } from "react";
 import { Link, useSearchParams } from "react-router";
-import { Filter } from "lucide-react";
+import { CalendarDays, Filter } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { useMediaMode } from "../hooks/useMediaMode";
 import { MEDIA_COPY, plural } from "../constants/mediaCopy";
+import { hasAiringCalendar } from "../constants/mediaMode";
 import { FranchiseCard } from "./FranchiseCard";
 import { SearchResultCard } from "./SearchResultCard";
 import { SearchPill } from "./SearchPill";
@@ -45,7 +46,7 @@ import {
 } from "../hooks/useAnimeSearch";
 import { isOneOf } from "../utils/enumGuard";
 import { SEARCH_PAGE_INPUT_ID } from "../constants/search";
-import { cn, radius, text } from "../styles/tokens";
+import { cn, control, radius, text } from "../styles/tokens";
 
 // #region Types
 import type { Anime } from "../types/database.types";
@@ -226,20 +227,35 @@ export const SearchCatalog = () => {
       <PhoneSearchBar />
 
       {/* Header */}
-      <section>
-        <p className={text.eyebrow}>
-          {isSearching ? "Search" : `${capitalize(copy.noun)} discovery`}
-        </p>
-        <h1 className={cn(text.pageTitle, "mt-3 break-words")}>{title}</h1>
-        {isSearching ? (
-          <ResultCounts
-            loading={resultsPending}
-            localCount={localCount}
-            remoteCount={search.searchesRemote ? remoteItems.length : null}
-            remotePending={search.remotePending}
-          />
-        ) : (
-          <p className={text.pageSubtitle}>{copy.browseSubtitle}</p>
+      <section className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <p className={text.eyebrow}>
+            {isSearching ? "Search" : `${capitalize(copy.noun)} discovery`}
+          </p>
+          <h1 className={cn(text.pageTitle, "mt-3 break-words")}>{title}</h1>
+          {isSearching ? (
+            <ResultCounts
+              loading={resultsPending}
+              localCount={localCount}
+              remoteCount={search.searchesRemote ? remoteItems.length : null}
+              remotePending={search.remotePending}
+            />
+          ) : (
+            <p className={text.pageSubtitle}>{copy.browseSubtitle}</p>
+          )}
+        </div>
+        {!isSearching && hasAiringCalendar(mode) && (
+          <Link
+            to="/calendar"
+            className={cn(
+              control.base,
+              control.size.md,
+              control.variant.secondary
+            )}
+          >
+            <CalendarDays aria-hidden className="size-4" />
+            Airing calendar
+          </Link>
         )}
       </section>
 
@@ -385,7 +401,7 @@ const capitalize = (word: string): string =>
 /** Phones have no navbar box, so the page carries its own (bound to the same
  * `?q=`), with a back arrow beside it. */
 const PhoneSearchBar = () => {
-  const { query, setQuery, handleKeyDown, browseActive } = useSearchPageBox();
+  const { query, setQuery, handleKeyDown } = useSearchPageBox();
 
   return (
     <div className="mb-6 flex items-center gap-2 md:hidden">
@@ -406,7 +422,6 @@ const PhoneSearchBar = () => {
         onValueChange={setQuery}
         onKeyDown={handleKeyDown}
         loading={false}
-        browseActive={browseActive}
         inputProps={{ "aria-controls": "search-results" }}
       />
     </div>

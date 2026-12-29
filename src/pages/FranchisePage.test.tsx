@@ -13,6 +13,7 @@ import { FranchisePage } from "./FranchisePage";
 
 let members: Anime[] = [];
 
+vi.mock("../supabase-client", () => ({ default: {} }));
 vi.mock("../services/supabase/franchises", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../services/supabase/franchises")>()),
   fetchFranchiseMembers: vi.fn(async () => members),

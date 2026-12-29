@@ -92,7 +92,7 @@ Prerequisites: Node.js 24 and npm, a running [Docker](https://www.docker.com/get
 Run `supabase stop` when you are done with the local stack.
 
 ## Usage
-1. **Sign Up/Sign In** - Create an account or log in to get started. The local Supabase stack sends confirmation emails to [Mailpit](http://127.0.0.1:54424).
+1. **Sign Up/Sign In** - Create an account or log in to get started. The local Supabase stack sends confirmation emails to [Mailpit](http://127.0.0.1:54424). The link confirms your account but then opens a page that doesn't load; return to the app and sign in.
 2. **Browse Anime** - Explore the anime database, sourced live from AniList and grouped into franchises
 3. **Create Entries** - Add reviews, ratings, or status updates for any anime
 4. **Engage** - Vote and comment on entries, right from the feed or the entry itself

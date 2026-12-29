@@ -21,7 +21,7 @@ import {
 } from "../services/supabase/entries";
 import { animeDetailPath } from "../utils/anime";
 import { entriesForMedia } from "../utils/entryDisplay";
-import { groupHref, groupTitle } from "../utils/franchise";
+import { franchiseHero, groupHref, groupTitle } from "../utils/franchise";
 import {
   buzzSuggestions,
   localSuggestion,
@@ -75,7 +75,7 @@ export function useSearchSuggestions({
         ? {
             title: groupTitle(group),
             href: groupHref(group),
-            coverUrl: group.members[0].cover_image_url,
+            coverUrl: franchiseHero(group.members).coverUrl,
             status: statusOfGroup(group),
           }
         : {

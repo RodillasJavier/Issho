@@ -15,6 +15,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import supabase from "../../supabase-client";
 import type { Notification } from "../../types/database.types";
 import { NOTIFICATION_FETCH_LIMIT } from "../../constants/notifications";
+import { fetchFranchisesByKey } from "./franchises";
 
 /** Prefix of every notification key, for invalidating both caches at once. */
 export const notificationsKeyRoot = ["notifications"] as const;
@@ -46,7 +47,22 @@ export const fetchNotifications = async (): Promise<Notification[]> => {
 
   if (error) throw new Error(error.message);
   // supabase-js can't type a multi-line select string with nested embeds.
-  return (data ?? []) as unknown as Notification[];
+  const notifications = (data ?? []) as unknown as Notification[];
+
+  // `franchises` is a view with no foreign key to embed through, so series
+  // entries get theirs from a second read.
+  const franchiseByKey = await fetchFranchisesByKey(
+    notifications.flatMap(({ entry }) => (entry ? [entry] : []))
+  );
+  return notifications.map((notification) => {
+    const key = notification.entry?.franchise_key;
+    return notification.entry && key != null
+      ? {
+          ...notification,
+          entry: { ...notification.entry, franchise: franchiseByKey.get(key) },
+        }
+      : notification;
+  });
 };
 
 /** How many of the viewer's notifications are unread. Counted server-side,

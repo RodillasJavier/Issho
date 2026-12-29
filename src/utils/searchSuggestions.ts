@@ -8,6 +8,7 @@
 import { joinMeta, titleMeta } from "./anime";
 import { formatRelativeTime } from "./formatRelativeTime";
 import {
+  franchiseHero,
   groupHref,
   groupTitle,
   yearRangeLabel,
@@ -95,7 +96,7 @@ export const localSuggestion = (
           yearRangeLabel(years),
         ])
       : titleMeta(lead),
-    coverUrl: lead.cover_image_url,
+    coverUrl: franchiseHero(group.members).coverUrl,
     status,
   };
 };

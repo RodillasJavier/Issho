@@ -29,21 +29,22 @@ export const useRatedComparisons = (
   const { scale, pending: scalePending } = useRatingScale();
   const enabled = !!user && !!rateTarget;
 
-  const {
-    listEntries,
-    orphanFranchiseKeys,
-    orphanFranchises,
-    orphansLoading,
-    seriesCards,
-  } = useProfileListCards(user?.id, rateTarget?.media ?? "anime", {
-    enabled,
-    staleTime: USER_LIST_STALE_TIME,
-  });
+  const { listEntries, franchises, franchisesLoading, seriesCards } =
+    useProfileListCards(user?.id, rateTarget?.media ?? "anime", {
+      enabled,
+      staleTime: USER_LIST_STALE_TIME,
+    });
+
+  // A series with none of its seasons in the list has no genres of its own.
+  const genrelessKeys = seriesCards
+    .filter((card) => card.seasons.length === 0)
+    .map((card) => card.franchiseKey!)
+    .sort((a, b) => a - b);
 
   const { data: genreRows, isLoading: genresLoading } = useQuery({
-    queryKey: ["franchiseGenres", orphanFranchiseKeys],
-    queryFn: () => fetchFranchiseGenres(orphanFranchiseKeys),
-    enabled: enabled && orphanFranchiseKeys.length > 0,
+    queryKey: ["franchiseGenres", genrelessKeys],
+    queryFn: () => fetchFranchiseGenres(genrelessKeys),
+    enabled: enabled && genrelessKeys.length > 0,
     staleTime: ANIME_METADATA_STALE_TIME,
   });
 
@@ -51,7 +52,7 @@ export const useRatedComparisons = (
     !enabled ||
     scalePending ||
     !listEntries ||
-    orphansLoading ||
+    franchisesLoading ||
     genresLoading
   ) {
     return undefined;
@@ -61,7 +62,7 @@ export const useRatedComparisons = (
     rateTarget,
     scale,
     {
-      franchises: orphanFranchises,
+      franchises,
       genreRows,
     }
   );

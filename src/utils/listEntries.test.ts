@@ -19,7 +19,7 @@ import {
   cardMatchesSearch,
   cardsForView,
   deriveSeriesStatus,
-  franchiseKeysNeedingMembers,
+  seriesFranchiseKeys,
   listEntriesForMedia,
 } from "./listEntries";
 
@@ -205,9 +205,50 @@ describe("buildProfileListCards — field derivation", () => {
     expect(card.updatedAt).toBe("2026-03-01T00:00:00.000Z");
   });
 
-  it("takes cover art from the chain root, not the lead season", () => {
+  it("takes cover art from the lead season", () => {
     const [card] = buildProfileListCards(twoSeasons());
     expect(card.coverUrl).toBe("root.jpg");
+  });
+
+  it("is named and depicted by the series, not the seasons that are listed", () => {
+    // Only seasons 2 and 3 are in the list, so nothing in it says what the
+    // show itself is called.
+    const later = [2, 3].map((n) =>
+      makeAnimeListEntry({
+        anime: makeAnime({
+          franchise_key: 10,
+          name: `Season ${n}`,
+          year: 2013 + n,
+          cover_image_url: `s${n}.jpg`,
+        }),
+      })
+    );
+    const [card] = buildProfileListCards(later, [
+      makeFranchise({
+        anilist_root_id: 10,
+        display_title: "The Show",
+        cover_image_url: "s1.jpg",
+      }),
+    ]);
+    expect(card.title).toBe("The Show");
+    expect(card.coverUrl).toBe("s1.jpg");
+
+    // Until that metadata loads, the listed seasons are the best guess.
+    const [pending] = buildProfileListCards(later);
+    expect(pending.title).toBe("Season 2");
+    expect(pending.coverUrl).toBe("s2.jpg");
+  });
+
+  it("keeps a lone season under its own name", () => {
+    const [card] = buildProfileListCards(
+      [
+        makeAnimeListEntry({
+          anime: makeAnime({ franchise_key: 10, name: "Season 2" }),
+        }),
+      ],
+      [makeFranchise({ anilist_root_id: 10, display_title: "The Show" })]
+    );
+    expect(card.title).toBe("Season 2");
   });
 
   it("suppresses per-show fields on a series card", () => {
@@ -292,34 +333,22 @@ describe("buildProfileListCards — series tracked with no seasons", () => {
   });
 });
 
-describe("franchiseKeysNeedingMembers", () => {
-  it("returns only series-level keys with no season covering them", () => {
-    const keys = franchiseKeysNeedingMembers([
-      makeAnimeListEntry({ anime: makeAnime({ franchise_key: 10 }) }),
-      makeFranchiseListEntry({ franchise_key: 10 }),
-      makeFranchiseListEntry({ franchise_key: 20 }),
-    ]);
-
-    expect(keys).toEqual([20]);
-  });
-
-  it("ignores seasons whose anime is missing or unkeyed", () => {
-    const keys = franchiseKeysNeedingMembers([
-      makeAnimeListEntry({ anime: undefined }),
-      makeAnimeListEntry({ anime: makeAnime({ franchise_key: null }) }),
+describe("seriesFranchiseKeys", () => {
+  it("lists each series once, in an order an edit can't change", () => {
+    const season = (key: number | null) =>
+      makeAnimeListEntry({ anime: makeAnime({ franchise_key: key }) });
+    const entries = [
+      season(30),
+      makeFranchiseListEntry({ franchise_key: 4 }),
+      season(30),
+      season(null),
       makeFranchiseListEntry({ franchise_key: 30 }),
-    ]);
+      season(200),
+    ];
 
-    expect(keys).toEqual([30]);
-  });
-
-  it("returns nothing when every tracked series has a season listed", () => {
-    expect(
-      franchiseKeysNeedingMembers([
-        makeAnimeListEntry({ anime: makeAnime({ franchise_key: 10 }) }),
-        makeFranchiseListEntry({ franchise_key: 10 }),
-      ])
-    ).toEqual([]);
+    // 200 has one season and no series row: a standalone show, not a series.
+    expect(seriesFranchiseKeys(entries)).toEqual([4, 30]);
+    expect(seriesFranchiseKeys(entries.reverse())).toEqual([4, 30]);
   });
 });
 
@@ -543,7 +572,7 @@ describe("listEntriesForMedia", () => {
     const orphanSeries = makeFranchiseListEntry({ franchise_key: 99 });
 
     expect(
-      franchiseKeysNeedingMembers(
+      seriesFranchiseKeys(
         listEntriesForMedia([mangaTitle, orphanSeries], "manga")
       )
     ).toEqual([]);

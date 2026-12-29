@@ -43,7 +43,7 @@ import {
   addUserFranchiseEntry,
   updateUserFranchiseEntry,
 } from "../services/supabase/userFranchiseList";
-import { franchiseDisplayTitle, franchiseRootMember } from "../utils/franchise";
+import { franchiseLeadMember } from "../utils/franchise";
 import { toRateTarget } from "../utils/helpMeRate";
 
 // #region Types & Constants
@@ -260,8 +260,7 @@ export const CreateEntry = () => {
     const prefillTarget =
       prefillAnime ??
       (prefillFranchiseKey != null && prefillFranchiseMembers
-        ? (franchiseRootMember(prefillFranchiseMembers, prefillFranchiseKey) ??
-          null)
+        ? (franchiseLeadMember(prefillFranchiseMembers) ?? null)
         : null);
     if (prefillTarget) {
       setAppliedPrefillKey(prefillKey);
@@ -283,19 +282,14 @@ export const CreateEntry = () => {
     selectedAnime?.franchise_key ?? null
   );
 
-  const rootAnchor =
-    (franchiseMembers &&
-      franchiseRootMember(
-        franchiseMembers,
-        selectedAnime?.franchise_key ?? null
-      )) ??
-    selectedAnime;
+  // The season a series post hangs off: the one that stands for the series.
+  const seriesAnchor =
+    franchiseLeadMember(franchiseMembers ?? []) ?? selectedAnime;
 
   const isFranchiseScope = scope === "franchise" && isMultiEntryFranchise;
-  const seriesTitle = franchiseDisplayTitle(franchiseMembers ?? []);
-  const displayTitle = isFranchiseScope
-    ? (seriesTitle ?? selectedAnime?.name)
-    : selectedAnime?.name;
+  // What the post will be named and pictured by.
+  const subject = isFranchiseScope ? seriesAnchor : selectedAnime;
+  const displayTitle = subject?.name;
 
   const rateTarget =
     selectedAnime &&
@@ -341,7 +335,7 @@ export const CreateEntry = () => {
           anime: selectedAnime,
           scope: isFranchiseScope ? "franchise" : "season",
           franchiseKey: selectedAnime.franchise_key,
-          anchorAnimeId: rootAnchor?.id ?? selectedAnime.id,
+          anchorAnimeId: seriesAnchor?.id ?? selectedAnime.id,
           status,
           score,
           review,
@@ -404,10 +398,9 @@ export const CreateEntry = () => {
             </Link>
           </div>
 
-          {selectedAnime ? (
+          {subject ? (
             <SelectedAnime
-              title={displayTitle ?? "Unknown"}
-              anime={selectedAnime}
+              anime={subject}
               isFranchise={isMultiEntryFranchise}
               scope={scope}
               onScopeChange={setScope}
@@ -649,14 +642,12 @@ const PickRow = ({
 );
 
 const SelectedAnime = ({
-  title,
   anime,
   isFranchise,
   scope,
   onScopeChange,
   onChange,
 }: {
-  title: string;
   anime: Anime;
   isFranchise: boolean;
   scope: Scope;
@@ -675,7 +666,9 @@ const SelectedAnime = ({
         <div className="size-16 shrink-0 rounded-md bg-zinc-800" />
       )}
       <div className="min-w-0 flex-1">
-        <p className="truncate text-base font-semibold text-white">{title}</p>
+        <p className="truncate text-base font-semibold text-white">
+          {anime.name}
+        </p>
         {anime.year && <p className="text-xs text-zinc-500">{anime.year}</p>}
       </div>
       <button

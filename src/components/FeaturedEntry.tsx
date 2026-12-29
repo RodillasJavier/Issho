@@ -13,7 +13,7 @@ import { Link } from "react-router";
 import { ArrowRight, ChevronLeft, ChevronRight, Star } from "lucide-react";
 import { getEntryVerbPhrase } from "../constants/entryTypes";
 import { formatRelativeTime } from "../utils/formatRelativeTime";
-import { getEntryAnimeTitle } from "../utils/entryDisplay";
+import { getEntryAnimeTitle, getEntryCoverUrl } from "../utils/entryDisplay";
 
 // #region Types
 import {
@@ -68,7 +68,7 @@ export const FeaturedEntry = ({ entries }: FeaturedEntryProps) => {
   return (
     <Link
       to={`/entry/${entry.id}`}
-      aria-label={`Read ${authorLabel}'s entry for ${entry.anime?.name ?? "Unknown Anime"}`}
+      aria-label={`Read ${authorLabel}'s entry for ${getEntryAnimeTitle(entry)}`}
       className="group relative block min-h-68 overflow-hidden rounded-md border border-neutral-800 bg-neutral-900 transition-colors hover:border-rose-400/50"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
@@ -76,7 +76,7 @@ export const FeaturedEntry = ({ entries }: FeaturedEntryProps) => {
       {entries.map((slide, index) => (
         <img
           key={slide.id}
-          src={slide.anime?.cover_image_url ?? undefined}
+          src={getEntryCoverUrl(slide) ?? undefined}
           alt=""
           className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${
             index === activeIndex ? "opacity-60" : "opacity-0"

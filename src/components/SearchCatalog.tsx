@@ -28,7 +28,6 @@ import { Pagination } from "./ui/Pagination";
 import { Banner } from "./ui/Banner";
 import { EmptyState } from "./ui/EmptyState";
 import { TabList } from "./TabList";
-import { groupAnimeByFranchise } from "../utils/franchise";
 import {
   hasGenre,
   localResultsInGenre,
@@ -131,8 +130,10 @@ export const SearchCatalog = () => {
   const franchiseGroups = useMemo(() => {
     if (isSearching || !search.catalog) return undefined;
     if (activeGenre === ALL_GENRES) return search.allGroups;
-    return groupAnimeByFranchise(
-      search.catalog.filter((anime) => hasGenre(anime, activeGenre))
+    // Whole groups, as in search: regrouping only the matching members would
+    // name and picture a series by whichever of its seasons has the genre.
+    return search.allGroups.filter((group) =>
+      group.members.some((anime) => hasGenre(anime, activeGenre))
     );
   }, [search.catalog, search.allGroups, activeGenre, isSearching]);
 
